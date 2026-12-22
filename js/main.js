@@ -5,6 +5,7 @@ import { Truck, updateGlow } from './truck.js';
 import { World } from './world.js';
 import { Music, SONGS } from './audio.js';
 import { Net, cleanCode } from './net.js';
+import { PaintGame, WEAPONS, LEVELS } from './paint.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -23,7 +24,7 @@ function fixProfile(p, id) {
   for (const v of owned) builds[v] = X.sanitizeBuild(p.builds?.[v] ? { ...p.builds[v], v } : X.newBuild(v));
   return {
     id, name: X.cleanText(p.name, 14) || 'นักแห่', avatar: AVATARS.includes(p.avatar) ? p.avatar : '😎', coins: Math.round(num(p.coins, CONFIG.START_COINS)),
-    sec: num(p.sec), shows: num(p.shows), zones: Array.isArray(p.zones) ? p.zones : [], done: Array.isArray(p.done) ? p.done : [], best: num(p.best),
+    sec: num(p.sec), shows: num(p.shows), zones: Array.isArray(p.zones) ? p.zones : [], done: Array.isArray(p.done) ? p.done : [], best: num(p.best), paintWins: num(p.paintWins),
     mix: X.sanitizeMix(p.mix), owned, builds, v: owned.includes(p.v) ? p.v : 'tuk',
   };
 }
@@ -105,12 +106,12 @@ function hud() {
 }
 function earn(n, why) { me.coins += n; toast(`+${n.toLocaleString()} 🪙 ${why}`); music.sfx('coin'); hud(); save(); }
 function checkMissions() {
-  const s = { build: build(), shows: me.shows, friends: friendNear().length, zones: me.zones, owned: me.owned };
+  const s = { build: build(), shows: me.shows, friends: friendNear().length, zones: me.zones, owned: me.owned, paintWins: me.paintWins };
   for (const m of X.MISSIONS) if (!me.done.includes(m.id) && m.ok(s)) { me.done.push(m.id); earn(m.reward, `ภารกิจสำเร็จ: ${m.name}`); }
 }
 
 // ---------- แต่งรถ ----------
-let tab = 'spk', tool = 'spk12', color = 0, wholeRow = false, paint = 'body';
+let tab = 'spk', tool = 'spk12', color = 0, wholeRow = false, paintPart = 'body';
 function setEditing(on) {
   editing = on; truck.setEditing(on); $('editor').hidden = !on; $('editbtn').hidden = on; $('drive').hidden = on; $('hint').hidden = on; speed = 0;
   if (on) { orbit.yaw = Math.PI / 2 + 0.25; orbit.pitch = 0.2; orbit.zoom = 1; drawEditor(); }
@@ -130,7 +131,7 @@ function drawEditor() {
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
   const b = build(), T = $('tools'), I = $('items'), left = I.scrollLeft;
   if (tab === 'paint') {
-    T.replaceChildren(...[['body', 'ตัวรถ'], ['trim', 'ลายและคิ้ว'], ['neon', 'ไฟนีออน']].map(([k, n]) => pressBtn(n, paint === k, () => { paint = k; drawEditor(); })), ...swatches(b[paint], i => { b[paint] = i; rebuilt(); }));
+    T.replaceChildren(...[['body', 'ตัวรถ'], ['trim', 'ลายและคิ้ว'], ['neon', 'ไฟนีออน']].map(([k, n]) => pressBtn(n, paintPart === k, () => { paintPart = k; drawEditor(); })), ...swatches(b[paintPart], i => { b[paintPart] = i; rebuilt(); }));
     const inp = el('input', { value: b.sign, maxLength: 18, placeholder: 'ชื่อบนป้ายหน้ารถ' }); inp.setAttribute('aria-label', 'ชื่อบนป้ายหน้ารถ');
     inp.onchange = () => { b.sign = X.cleanText(inp.value, 18); rebuilt(); };
     T.append(inp);
@@ -197,13 +198,14 @@ view.addEventListener('wheel', e => { e.preventDefault(); orbit.zoom = THREE.Mat
 view.oncontextmenu = e => e.preventDefault();
 
 const CODE = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
-const typing = () => /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || document.querySelector('dialog[open]');
+const typing = () => paint.active || /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || document.querySelector('dialog[open]');
 addEventListener('keydown', e => {
   if (!me || typing()) return;
   if (show) { const l = { KeyJ: 0, KeyK: 1, KeyL: 2, Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]; if (l !== undefined && !e.repeat) hitLane(l); return; }
   if (CODE[e.code]) { keys[CODE[e.code]] = true; e.preventDefault(); }
   if (e.code === 'KeyH' && !e.repeat) horn();
   if (e.code === 'KeyB' && !e.repeat) slam();
+  if (e.code === 'KeyM' && !e.repeat) openMini();
 });
 addEventListener('keyup', e => { if (CODE[e.code]) keys[CODE[e.code]] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -214,6 +216,19 @@ document.querySelectorAll('[data-k]').forEach(b => {
 const horn = () => { music.sfx('horn'); net.send({ t: 'horn' }); };
 $('hornbtn').onclick = horn;
 $('nightbtn').onclick = () => { world.setNight(!world.night); $('nightbtn').textContent = world.night ? '☀️' : '🌙'; };
+
+// เต็มจอ (iPhone ไม่รองรับ ปุ่มจึงซ่อนไว้)
+const fsEl = () => document.fullscreenElement ?? document.webkitFullscreenElement;
+$('fullbtn').hidden = !(document.fullscreenEnabled ?? document.webkitFullscreenEnabled);
+$('fullbtn').onclick = async () => {
+  const d = document, r = d.documentElement;
+  try {
+    if (fsEl()) { await (d.exitFullscreen ?? d.webkitExitFullscreen).call(d); return; }
+    await (r.requestFullscreen ?? r.webkitRequestFullscreen).call(r);
+  } catch { toast('เครื่องนี้เปิดเต็มจอไม่ได้'); return; }
+  if (coarse) try { await screen.orientation.lock('landscape'); } catch { /* บางเครื่องล็อกแนวจอไม่ได้ ไม่เป็นไร */ }
+};
+$('rotateskip').onclick = () => $('rotate').classList.add('skip');
 
 // ---------- โชว์ตามจังหวะ ----------
 const LANE = ['#ff2e63', '#ffd400', '#00d5e8'], LEAD = 1700, SHOW_SEC = 30, lanes = $('lanes'), L2 = lanes.getContext('2d'), HIT_Y = 400;
@@ -272,6 +287,37 @@ function endShow() {
   checkMissions();
 }
 $('showbtn').onclick = () => { const z = zoneHere(); if (z) startShow(z); };
+
+// ---------- มินิเกมสาดสีสงกรานต์ ----------
+const paint = new PaintGame({ renderer, ui: $, send: m => net.send(m), myId: () => net.peer?.id ?? 'solo', sfx: k => music.sfx(k), done: paintDone });
+let weapon = 'gun', level = 'easy', openMatch = null;
+function drawMini() {
+  $('weapons').replaceChildren(...Object.entries(WEAPONS).map(([k, w]) => card(w.icon, w.name, [w.tip], weapon === k, false, () => { weapon = k; drawMini(); })));
+  $('levels').replaceChildren(...Object.entries(LEVELS).map(([k, l]) => pressBtn(l.name, level === k, () => { level = k; drawMini(); })));
+  const f = friends.get(openMatch); $('paintgo').textContent = f ? `เข้าสนามของ ${f.name}` : 'เริ่มสาดสี!'; $('levelrow').hidden = !!f;
+}
+function openMini() { if (!me || show || paint.active) return; if (editing) setEditing(false); drawMini(); $('mini').showModal(); }
+$('minibtn').onclick = $('joinpaint').onclick = openMini;
+const setMatch = id => { openMatch = id; const f = friends.get(id); $('joinpaint').hidden = !f || paint.active; if (f) $('joinpaint').textContent = `🎨 ${f.name} ชวนสาดสี! กดเข้าร่วม`; if ($('mini').open) drawMini(); };
+$('paintgo').onclick = () => {
+  $('mini').close(); speed = 0; for (const k in keys) keys[k] = false; showMixer(false);
+  if (!music.playing) setMusic({ kind: 'syn', i: 2 });
+  const who = { weapon, level, name: `${me.avatar} ${me.name}` };
+  if (friends.has(openMatch)) { paint.join(openMatch, who); setTimeout(() => { if (!paint.active && paint.wait) { paint.wait = null; toast('สนามนี้เต็มหรือจบไปแล้ว'); setMatch(null); } }, 4000); }
+  else paint.start(who);
+  $('joinpaint').hidden = true;
+};
+function paintDone(r) {
+  const q = X.paintReward(r); if (q.win) me.paintWins++;
+  $('resulttitle').textContent = r.frac < 0.9 ? '👋 สนามปิดก่อนหมดเวลา' : q.win ? '🏆 ทีมเราชนะ!' : Math.abs(r.mine - r.other) < 0.05 ? '🤝 เสมอกัน!' : '💦 เกือบชนะแล้ว!';
+  $('resA').style.cssText = `width:${r.mine}%;background:${r.colors[0]}`; $('resB').style.cssText = `width:${r.other}%;background:${r.colors[1]}`;
+  $('restext').textContent = `ทีมเรา ${r.mine.toFixed(1)}% · อีกทีม ${r.other.toFixed(1)}% · สาดโดน ${r.splats} ครั้ง`; $('rescoin').textContent = `+${q.coins.toLocaleString()} 🪙`;
+  $('paintresult').hidden = false; music.sfx(q.win ? 'win' : 'coin'); me.coins += q.coins; hud(); save(); checkMissions();
+}
+const leavePaint = () => { paint.quit(); $('paintresult').hidden = true; setMatch(openMatch); };
+$('paintback').onclick = leavePaint;
+$('paintagain').onclick = () => { leavePaint(); openMini(); };
+$('paintquit').onclick = () => { if (paint.over || confirm('ออกตอนนี้จะไม่ได้เหรียญรอบนี้ ออกเลยไหม')) leavePaint(); };
 
 // ---------- เพลง: ทั้งห้องฟังเพลงเดียวกัน ----------
 function setMusic(m, from = 'me') {
@@ -341,9 +387,10 @@ const net = new Net({
   join(id) {
     if (!friends.has(id)) friends.set(id, { name: 'เพื่อน', av: '🙂', to: null });
     net.send({ t: 'hi', ...hello() }); if (net.isHost) net.send({ t: 'music', ...music.snapshot() });
+    if (paint.active && paint.host && !paint.over) net.send({ t: 'po' });
     drawRoom();
   },
-  leave(id) { const f = friends.get(id); if (!f) return; f.truck?.dispose(); friends.delete(id); toast(`${f.name} ออกจากห้องแล้ว`); if (dj === id) dj = 'me'; drawRoom(); },
+  leave(id) { const f = friends.get(id); if (!f) return; f.truck?.dispose(); friends.delete(id); paint.left(id); if (openMatch === id) setMatch(null); toast(`${f.name} ออกจากห้องแล้ว`); if (dj === id) dj = 'me'; drawRoom(); },
   closed(why) { clearFriends(); toast(why, 5000); drawRoom(); },
   message(id, m) {
     let f = friends.get(id); if (!f) friends.set(id, (f = { name: 'เพื่อน', av: '🙂', to: null }));
@@ -362,11 +409,13 @@ const net = new Net({
       else if (m.kind === 'off') setMusic({ kind: 'off' }, id);
     } else if (m.t === 'bpm') { if (music.kind === 'yt' && goodSync(m)) { music.sync(m.bpm, m.a); drawMixer(); } }
     else if (m.t === 'drop') music.drop();
+    else if (m.t === 'po') { setMatch(id); music.sfx('coin'); }
+    else if (['pj', 'ps', 'pr', 'pa', 'ph', 'pe', 'px', 'pq'].includes(m.t)) { paint.message(id, m); if ((m.t === 'pe' || m.t === 'px') && id === openMatch) setMatch(null); }
     else if (m.t === 'horn') music.sfx('horn');
     else if (m.t === 'show') { const z = X.ZONES.find(q => q.id === m.z); if (z) toast(`${f.av} ${f.name} กำลังโชว์ที่${z.name}`); }
   },
 });
-function clearFriends() { for (const f of friends.values()) f.truck?.dispose(); friends.clear(); dj = 'me'; }
+function clearFriends() { for (const id of friends.keys()) paint.left(id); setMatch(null); for (const f of friends.values()) f.truck?.dispose(); friends.clear(); dj = 'me'; }
 function drawRoom() {
   $('roomoff').hidden = net.online; $('roomon').hidden = !net.online; $('roomcode').textContent = net.code || '';
   $('roomlbl').textContent = net.online ? `ห้อง ${net.code} (${friends.size + 1}/3)` : 'เล่นกับเพื่อน';
@@ -424,6 +473,7 @@ function drive(dt) {
 function frame() {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime, pulse = music.pulse(), beat = music.beat();
   updateGlow(pulse, t, music.playing, world.night);
+  if (paint.active) { music.setLevel(1); paint.frame(dt, t); return; }
   if (!me) {
     demo.update(dt, 0, Math.exp(-((t * 2) % 1) * 4), t);
     const a = t * 0.18 + 0.7; cam.position.set(Math.sin(a) * 17, 6, Math.cos(a) * 17); cam.lookAt(0, 3, 0);
@@ -459,4 +509,4 @@ renderer.setAnimationLoop(frame);
 loginScreen();
 // ฟอนต์โหลดเสร็จแล้ววาดป้ายใหม่ให้ใช้ฟอนต์เกม
 document.fonts?.load('700 40px Mitr', 'รถแห่').then(() => { if (!me) demo.setBuild(demo.build); }).catch(() => {});
-if (location.hostname === 'localhost') window.__game = { get me() { return me; }, get truck() { return truck; }, get show() { return show; }, music, net, friends, orbit, renderer, world, hitLane, hud, frame, cam };
+if (location.hostname === 'localhost') window.__game = { get me() { return me; }, get truck() { return truck; }, get show() { return show; }, music, net, friends, orbit, renderer, world, hitLane, hud, frame, cam, paint };

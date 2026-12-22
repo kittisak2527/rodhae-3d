@@ -105,9 +105,59 @@ dialog > form[method=dialog] { margin-top: 12px; text-align: right; }
 #toasts div { background: #0f1226f2; border-radius: 12px; padding: 9px 18px; font-size: 17px; text-align: center; animation: pop .2s; }
 @keyframes pop { from { transform: scale(.8); opacity: 0; } }
 
+#paintui, #paintarea, #hurt { position: fixed; inset: 0; }
+#paintui { z-index: 9; }
+#paintarea { touch-action: none; cursor: crosshair; }
+#hurt { pointer-events: none; opacity: 0; }
+#game:has(~ #paintui:not([hidden])) > :not(#ytbox) { visibility: hidden; }
+#game:has(~ #paintui:not([hidden])) #ytbox { z-index: 10; }
+#painthud { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--panel); border-radius: 14px; padding: 7px 14px; font-size: 18px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.turfbar { width: 220px; height: 16px; border-radius: 8px; overflow: hidden; background: #e9e4d8; display: flex; justify-content: space-between; }
+#painttime { font-weight: 700; font-size: 22px; color: var(--yel); min-width: 50px; text-align: right; }
+#paintmsg { position: fixed; top: 24%; left: 0; right: 0; margin: 0; text-align: center; font-size: 34px; font-weight: 700; text-shadow: 0 2px 8px #000a; pointer-events: none; }
+#ink { position: fixed; right: 16px; top: 50%; width: 22px; height: 150px; margin-top: -75px; border-radius: 11px; border: 3px solid #fff; background: #0006; overflow: hidden; pointer-events: none; }
+#inkfill { position: absolute; bottom: 0; left: 0; right: 0; }
+#paintquit { position: fixed; right: 12px; top: 12px; }
+#painthint { position: fixed; bottom: 8px; left: 0; right: 0; margin: 0; text-align: center; font-size: 14px; text-shadow: 0 1px 4px #000; pointer-events: none; }
+#joy, #painttouch { display: none; position: fixed; bottom: 26px; touch-action: none; }
+#joy { left: 24px; width: 124px; height: 124px; border-radius: 50%; background: #1b1f3a99; place-items: center; }
+#nub { width: 54px; height: 54px; border-radius: 50%; background: #fffc; }
+#painttouch { right: 20px; gap: 12px; align-items: end; }
+#painttouch button { border-radius: 50%; padding: 0; width: 74px; height: 74px; font-size: 28px; line-height: 1; background: #1b1f3acc; touch-action: none; }
+#painttouch #firebtn { width: 96px; height: 96px; background: var(--pink); }
+#painttouch small { display: block; font-size: 13px; margin-top: 3px; }
+@media (pointer: coarse) { #joy { display: grid; } #painttouch { display: flex; } #painthint { display: none; } }
+#paintresult { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, 94vw); background: #1b1f3a; border-radius: 18px; padding: 20px 24px; text-align: center; }
+#paintresult h2 { margin: 0 0 12px; font-size: 32px; }
+#paintresult .turfbar { width: 100%; height: 26px; border-radius: 13px; }
+#paintresult p { margin: 10px 0; }
+#paintresult .row { justify-content: center; }
+#rescoin { font-size: 36px; font-weight: 700; color: var(--yel); }
+#joinpaint { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); z-index: 8; background: var(--pink); color: #fff; white-space: nowrap; }
+#weapons { display: flex; gap: 8px; } #weapons .item { flex: 1; width: auto; }
+#levels { display: flex; gap: 6px; margin-bottom: 14px; } #levels button { flex: 1; }
+@media (max-width: 760px) { #painthud .turfbar { width: 110px; } #painthud { left: 10px; transform: none; font-size: 15px; } #paintmsg { font-size: 26px; } }
+
 @media (max-width: 1080px) { #hud nav button span { display: none; } }
 @media (max-width: 760px) { .opt { display: none; } #hud { flex-wrap: wrap; } .chip, #hud nav button { padding: 5px 9px; font-size: 14px; } #ytbox { top: 92px; width: 240px; } #mixer { top: 300px; } #show { right: 50%; transform: translate(50%, -50%); } }
 .tabs, #tools { scrollbar-width: none; }
 #items { scrollbar-width: thin; scrollbar-color: #59619c transparent; }
 @media (max-height: 480px) { #mixer { top: 48px; padding: 6px 10px; } #mixer .fader input[type=range] { height: 62px; } #faders { margin: 0 0 4px; } #slambtn { padding: 4px; font-size: 15px; } #game:has(#editor:not([hidden])) #mixer { display: none; } #editor { padding: 6px 10px; } .tabs button, #tools button:not(.sw) { padding: 4px 10px; font-size: 14px; } #tools { padding: 5px 2px; min-height: 0; } #tools .note { display: none; } .sw { width: 27px; height: 27px; } #items { scrollbar-width: none; padding-bottom: 0; } .item { width: auto; min-height: 0; padding: 3px 9px; grid-template-columns: auto auto; column-gap: 6px; font-size: 12px; } .item i { grid-row: span 3; font-size: 22px; align-self: center; } #ytbox { top: 48px; width: 240px; } }
+/* ---------- มือถือ / แท็บเล็ต ---------- */
+#rotate { display: none; position: fixed; inset: 0; z-index: 40; background: #14172bf5; place-items: center; text-align: center; padding: 20px; }
+#rotate b { font-size: 56px; } #rotate h2 { margin: 8px 0; color: var(--yel); }
+@media (pointer: coarse) and (orientation: portrait) { #game:not([hidden]) ~ #rotate:not(.skip) { display: grid; } }
+@media (max-width: 900px) { .chip:has(#showpt) { display: none; } #hud nav { gap: 4px; } #hud nav button { padding: 7px 9px; } }
+@media (max-height: 480px) {
+  #mixer { width: 392px; display: grid; grid-template-columns: 172px 1fr; column-gap: 10px; align-items: center; }
+  #mixer .mixtop, #mixmsg { grid-column: 1 / -1; } #faders { grid-row: 2 / span 3; } #mixer #presets, #mixer #beatrow { margin: 2px 0; } #presets button, #beatrow button { padding: 5px 3px; font-size: 13px; }
+  #mixmsg { margin-top: 3px; }
+  #game:has(~ #paintui:not([hidden])) #ytbox { top: 8px; }
+  #paintui #painthud { left: auto; right: 74px; transform: none; padding: 5px 10px; font-size: 15px; } #paintui #painthud .turfbar { width: 120px; }
+  #toasts { width: max-content; max-width: 96vw; } #toasts div { font-size: 14px; padding: 6px 14px; }
+  #joy { bottom: 12px; } #painttouch { bottom: 14px; }
+  #paintmsg { left: 260px; font-size: 24px; }
+  #paintresult { padding: 12px 16px; left: 258px; right: 10px; width: auto; max-width: 440px; margin: auto; transform: translateY(-50%); } #paintresult h2 { font-size: 24px; margin-bottom: 6px; } #paintresult p { margin: 5px 0; } #rescoin { font-size: 28px; }
+}
+#paintui:has(#paintresult:not([hidden])) ~ #toasts { top: auto; bottom: 10px; }
 @media (prefers-reduced-motion: reduce) { #toasts div { animation: none; } }

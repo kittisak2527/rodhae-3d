@@ -8,9 +8,9 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔊</text></svg>">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/config.js":"./js/config.js?v=5","./js/rules.js":"./js/rules.js?v=5","./js/truck.js":"./js/truck.js?v=5","./js/world.js":"./js/world.js?v=5","./js/audio.js":"./js/audio.js?v=5","./js/net.js":"./js/net.js?v=5","./js/paint.js":"./js/paint.js?v=5"}}</script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -20,7 +20,7 @@
     <h1>รถแห่ซิ่ง <span>3D</span></h1>
     <p>แต่งลำโพง ขับไปโชว์ เก็บเงินซื้อรถคันใหญ่</p>
     <div id="profiles"></div>
-    <form id="newform">
+    <form id="newform" onsubmit="return false">
       <label for="nick">ชื่อเล่นในเกม</label>
       <input id="nick" maxlength="14" autocomplete="off" placeholder="เช่น ต้นปอ">
       <div id="avatars" role="radiogroup" aria-label="เลือกรูปประจำตัว"></div>
@@ -40,10 +40,12 @@
     <div class="chip opt">⏱️ <b id="time">0:00</b></div>
     <nav>
       <button data-open="missions">🎯 <span>ภารกิจ</span></button>
+      <button id="minibtn">🎮 <span>มินิเกม</span></button>
       <button data-open="music">🎵 <span>เพลง</span></button>
       <button id="mixbtn" aria-pressed="false">🎚️ <span>มิกเซอร์</span></button>
       <button data-open="room">👥 <span id="roomlbl">เล่นกับเพื่อน</span></button>
       <button id="micbtn" aria-pressed="false">🎙️ <span>ไมค์ปิด</span></button>
+      <button id="fullbtn" aria-label="เต็มจอ" hidden>⛶</button>
       <button id="nightbtn" aria-label="สลับกลางวันกลางคืน">🌙</button>
     </nav>
   </header>
@@ -82,6 +84,34 @@
   </section>
 </div>
 
+<div id="paintui" hidden>
+  <div id="paintarea"></div><div id="hurt"></div>
+  <div id="painthud"><b id="pctA"></b><div class="turfbar"><i id="barA"></i><i id="barB"></i></div><b id="pctB"></b><span id="painttime"></span></div>
+  <p id="paintmsg" role="status"></p>
+  <div id="ink" aria-label="สีที่เหลือ"><i id="inkfill"></i></div>
+  <button id="paintquit">ออก</button>
+  <div id="joy"><i id="nub"></i></div>
+  <div id="painttouch"><button id="duckbtn">🦆<small>เป็ด</small></button><button id="firebtn">💦<small>สาด</small></button></div>
+  <p id="painthint">เดิน W A S D · หันด้วยเมาส์หรือ ← → · คลิกหรือ Space สาดสี · Shift แปลงเป็นเป็ดยาง · Esc ปล่อยเมาส์</p>
+  <section id="paintresult" hidden>
+    <h2 id="resulttitle"></h2><div class="turfbar"><i id="resA"></i><i id="resB"></i></div><p id="restext"></p><p id="rescoin"></p>
+    <div class="row"><button id="paintagain" class="big">เล่นอีกรอบ</button><button id="paintback">กลับไปที่รถแห่</button></div>
+  </section>
+</div>
+<button id="joinpaint" class="big" hidden></button>
+
+<div id="rotate">
+  <div><b>📱↻</b><h2>หมุนจอเป็นแนวนอน</h2><p>เกมนี้เล่นสนุกและเห็นปุ่มครบเมื่อถือแนวนอน</p><button id="rotateskip">เล่นแนวตั้งต่อ</button></div>
+</div>
+
+<dialog id="mini">
+  <h2>🎨 สาดสีสงกรานต์</h2>
+  <p class="note">ทีมละ 3 คน 90 วินาที ใครทาสีพื้นได้มากกว่าชนะ แปลงเป็นเป็ดยางบนสีทีมเราจะเร็วขึ้นและเติมสีได้ เพื่อนในห้องมาอยู่ทีมเดียวกันได้</p>
+  <div id="weapons"></div>
+  <div id="levelrow"><label>ความเก่งของอีกทีม (ยิ่งเก่งยิ่งได้เหรียญเยอะ)</label><div id="levels"></div></div>
+  <div class="row"><button id="paintgo" class="big"></button><form method="dialog"><button>ไว้ก่อน</button></form></div>
+</dialog>
+
 <dialog id="missions"><h2>ภารกิจ</h2><div id="mlist"></div><form method="dialog"><button>ปิด</button></form></dialog>
 
 <dialog id="music">
@@ -113,6 +143,6 @@
 </dialog>
 
 <div id="toasts" role="status" aria-live="polite"></div>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>

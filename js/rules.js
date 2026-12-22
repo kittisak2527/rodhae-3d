@@ -42,6 +42,7 @@ export const MISSIONS = [
   { id: 'friend', name: 'เล่นกับเพื่อนในห้องเดียวกัน', reward: 200, ok: s => s.friends >= 1 },
   { id: 'pow150', name: 'ทำพลังเสียงให้ถึง 150', reward: 300, ok: s => stats(s.build).power >= 150 },
   { id: 'zones', name: 'ไปโชว์ให้ครบทั้ง 4 งาน', reward: 800, ok: s => ZONES.every(z => s.zones.includes(z.id)) },
+  { id: 'paint1', name: 'ชนะสาดสีสงกรานต์ครั้งแรก', reward: 300, ok: s => s.paintWins >= 1 },
   { id: 'big', name: 'เป็นเจ้าของสิบล้อยักษ์', reward: 1000, ok: s => s.owned.includes('ten') },
 ];
 
@@ -94,6 +95,12 @@ export function placeCost(b, key, part) {
 
 export function reward(zone, score, show, friendsNear) {
   return Math.round((zone.base + score) * (1 + show / 200) * (1 + 0.25 * friendsNear));
+}
+
+// รางวัลสาดสีสงกรานต์: แพ้ก็ได้เงิน เล่นไม่จบเพราะสนามปิดได้ตามเวลาที่เล่น
+export function paintReward({ mine, other, splats, friends, level, frac }) {
+  const win = mine > other && frac > 0.9, k = { easy: 1, normal: 1.2, hard: 1.5 }[level] ?? 1;
+  return { win, coins: Math.round((150 + mine * 4 + (win ? 150 : 0)) * k * (1 + 0.25 * friends) * Math.min(1, Math.max(0, frac))) + Math.min(30, splats) * 10 };
 }
 
 export function parseYouTube(text) {
