@@ -24,7 +24,7 @@ function fixProfile(p, id) {
   return {
     id, name: X.cleanText(p.name, 14) || 'นักแห่', avatar: AVATARS.includes(p.avatar) ? p.avatar : '😎', coins: Math.round(num(p.coins, CONFIG.START_COINS)),
     sec: num(p.sec), shows: num(p.shows), zones: Array.isArray(p.zones) ? p.zones : [], done: Array.isArray(p.done) ? p.done : [], best: num(p.best),
-    owned, builds, v: owned.includes(p.v) ? p.v : 'tuk',
+    mix: X.sanitizeMix(p.mix), owned, builds, v: owned.includes(p.v) ? p.v : 'tuk',
   };
 }
 function save() {
@@ -89,7 +89,7 @@ if (CONFIG.FACEBOOK_APP_ID) {
 }
 
 function start(p) {
-  me = p; demo.dispose(); music.init();
+  me = p; demo.dispose(); music.init(); setMix(me.mix);
   truck = new Truck(build()); truck.group.position.set(0, 0, 4); truck.group.rotation.y = -0.6; scene.add(truck.group);
   $('login').hidden = true; $('game').hidden = false; $('who').textContent = `${me.avatar} ${me.name}`;
   hud(); save();
@@ -203,6 +203,7 @@ addEventListener('keydown', e => {
   if (show) { const l = { KeyJ: 0, KeyK: 1, KeyL: 2, Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]; if (l !== undefined && !e.repeat) hitLane(l); return; }
   if (CODE[e.code]) { keys[CODE[e.code]] = true; e.preventDefault(); }
   if (e.code === 'KeyH' && !e.repeat) horn();
+  if (e.code === 'KeyB' && !e.repeat) slam();
 });
 addEventListener('keyup', e => { if (CODE[e.code]) keys[CODE[e.code]] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -276,23 +277,56 @@ $('showbtn').onclick = () => { const z = zoneHere(); if (z) startShow(z); };
 function setMusic(m, from = 'me') {
   dj = from;
   if (m.kind === 'syn') music.playSong(m.i);
-  else if (m.kind === 'yt') music.playYT(m.id, num(m.pos)).catch(e => { music.stop(); toast(e.message); });
+  else if (m.kind === 'yt') {
+    music.playYT(m.id, num(m.pos)).catch(e => { music.stop(); toast(e.message); drawMixer(); });
+    if (goodSync(m)) music.sync(m.bpm, m.a);
+    $('mixer').hidden = false;
+  }
   else music.stop();
   if (from === 'me') net.send({ t: 'music', ...m });
   drawSongs();
 }
 function drawSongs() {
   $('songs').replaceChildren(...SONGS.map((s, i) => pressBtn(`🎶 ${s.name}`, music.kind === 'syn' && music.songIndex === i, () => setMusic({ kind: 'syn', i }))));
-  $('bpm').textContent = `${Math.round(music.bpm)} จังหวะ/นาที`;
+  drawMixer();
 }
+// ---------- มิกเซอร์ ----------
+const goodSync = m => m.bpm >= 50 && m.bpm <= 220 && Number.isFinite(m.a);
+const FADERS = { volume: 'เพลง', bass: 'เบส', treble: 'แหลม', main: 'รวม' };
+$('faders').append(...Object.entries(FADERS).map(([k, n]) => {
+  const r = el('input', { type: 'range', min: 0, max: 100, id: 'mix-' + k }), v = el('output', { id: 'val-' + k });
+  r.oninput = () => setMix({ ...me.mix, [k]: r.value / 100 }); r.onchange = save; r.onpointerup = () => r.blur();
+  return el('label', { className: 'fader ' + k }, v, r, el('span', { textContent: n }));
+}));
+$('presets').append(...Object.entries(X.MIX_PRESETS).map(([n, p]) => { const b = pressBtn(n, false, () => { setMix({ ...me.mix, ...p }); save(); }); b.dataset.preset = n; return b; }));
+function setMix(m) { me.mix = X.sanitizeMix(m); Object.assign(music, me.mix); drawMixer(); }
+function drawMixer() {
+  if (!me) return;
+  for (const k in FADERS) { $('mix-' + k).value = me.mix[k] * 100; $('val-' + k).textContent = Math.round(me.mix[k] * 100); }
+  for (const b of $('presets').children) { const p = X.MIX_PRESETS[b.dataset.preset], on = p.bass === me.mix.bass && p.treble === me.mix.treble; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  const yt = music.kind === 'yt'; $('beatrow').hidden = !yt; $('early').disabled = $('late').disabled = !music.synced;
+  $('mixmsg').textContent = !yt ? (music.kind === 'syn' ? `${music.song.name} · ${music.bpm} จังหวะ/นาที` : 'เปิดเพลงก่อน แล้วปรับเสียงได้เลย')
+    : music.synced ? `${Math.round(music.bpm * 10) / 10} จังหวะ/นาที · เบสไม่ตรงเพลง เคาะใหม่หรือกดเลื่อน` : 'เคาะ 🥁 ตามเพลง 4 ครั้งขึ้นไป แล้วเบสรถแห่จะตบตามเพลง';
+}
+const sendSync = () => { drawMixer(); if (music.anchor !== null) net.send({ t: 'bpm', bpm: music.bpm, a: music.anchor }); };
+const showMixer = on => { $('mixer').hidden = !on; $('mixbtn').setAttribute('aria-pressed', on); if (on) drawMixer(); };
+$('mixbtn').onclick = () => showMixer($('mixer').hidden);
+$('mixclose').onclick = () => showMixer(false);
+$('openmix').onclick = () => { $('music').close(); showMixer(true); };
+$('early').onclick = () => { if (music.nudge(-25)) sendSync(); };
+$('late').onclick = () => { if (music.nudge(25)) sendSync(); };
+const slam = () => { if (music.drop()) net.send({ t: 'drop' }); };
+$('slambtn').onpointerdown = slam;
+$('slambtn').onclick = e => { if (e.detail === 0) slam(); };
 $('ytform').onsubmit = e => {
   e.preventDefault(); const id = X.parseYouTube($('yturl').value);
   if (!id) { toast('ลิงก์นี้ไม่ใช่คลิป YouTube ลองคัดลอกใหม่'); return; }
   setMusic({ kind: 'yt', id, pos: 0 }); $('yturl').value = ''; $('music').close();
 };
 $('stopbtn').onclick = () => setMusic({ kind: 'off' });
-$('vol').oninput = e => (music.volume = e.target.value / 100);
-$('tapbtn').onclick = () => { if (music.kind === 'syn') { toast('เพลงในเกมตรงจังหวะอยู่แล้ว ใช้ปุ่มนี้กับเพลง YouTube'); return; } const b = music.tap(); if (b) { drawSongs(); net.send({ t: 'bpm', bpm: music.bpm }); } };
+// จับตอนกดลง ไม่ใช่ตอนปล่อย จังหวะจะแม่นกว่า
+$('tapbtn').onpointerdown = () => { if (music.tap()) sendSync(); };
+$('tapbtn').onclick = e => { if (e.detail === 0 && music.tap()) sendSync(); };
 music.onError = m => { toast(m, 4500); if (dj === 'me') setMusic({ kind: 'off' }); };
 
 document.querySelectorAll('[data-open]').forEach(b => (b.onclick = () => {
@@ -323,10 +357,11 @@ const net = new Net({
       const [x, z, r, s] = m.p; f.to = [THREE.MathUtils.clamp(x, -110, 110), THREE.MathUtils.clamp(z, -110, 110), r]; f.speed = THREE.MathUtils.clamp(s, -20, 20);
       if (f.mic !== !!m.mic) { f.mic = !!m.mic; drawRoom(); }
     } else if (m.t === 'music') {
-      if (m.kind === 'yt') { const v = X.parseYouTube(m.id); if (v) setMusic({ kind: 'yt', id: v, pos: m.pos }, id); }
+      if (m.kind === 'yt') { const v = X.parseYouTube(m.id); const same = v && music.kind === 'yt' && music.videoId === v && Math.abs(music.snapshot().pos - num(m.pos)) < 3; if (v && !same) setMusic({ kind: 'yt', id: v, pos: m.pos, bpm: m.bpm, a: m.a }, id); }
       else if (m.kind === 'syn' && SONGS[m.i]) setMusic({ kind: 'syn', i: m.i }, id);
       else if (m.kind === 'off') setMusic({ kind: 'off' }, id);
-    } else if (m.t === 'bpm' && m.bpm > 50 && m.bpm < 220 && music.kind === 'yt') music.bpm = m.bpm;
+    } else if (m.t === 'bpm') { if (music.kind === 'yt' && goodSync(m)) { music.sync(m.bpm, m.a); drawMixer(); } }
+    else if (m.t === 'drop') music.drop();
     else if (m.t === 'horn') music.sfx('horn');
     else if (m.t === 'show') { const z = X.ZONES.find(q => q.id === m.z); if (z) toast(`${f.av} ${f.name} กำลังโชว์ที่${z.name}`); }
   },

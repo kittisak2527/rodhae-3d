@@ -1,3 +1,4 @@
+import { MIX, fitTaps } from './rules.js';
 // เพลงแต่งเองในเกม (สังเคราะห์สด ไม่ติดลิขสิทธิ์) + เครื่องเล่น YouTube + นาฬิกาจังหวะ
 const R = null;
 export const SONGS = [
@@ -8,7 +9,7 @@ export const SONGS = [
 const hz = n => 440 * 2 ** ((n - 69) / 12);
 
 export class Music {
-  constructor() { this.t0 = performance.now(); this.bpm = 120; this.kind = 'off'; this.volume = 0.7; this.level = 1; this.bassBoost = 0; this.taps = []; }
+  constructor() { this.t0 = performance.now(); this.bpm = 120; this.kind = 'off'; this.level = 1; this.bassBoost = 0; this.taps = []; this.offs = []; this.slamAt = -9999; Object.assign(this, MIX); }
 
   init() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -16,7 +17,11 @@ export class Music {
     this.master = c.createGain(); this.master.gain.value = 0.7;
     this.shelf = c.createBiquadFilter(); this.shelf.type = 'lowshelf'; this.shelf.frequency.value = 130;
     const comp = c.createDynamicsCompressor();
-    this.shelf.connect(this.master).connect(comp).connect(c.destination);
+    this.high = c.createBiquadFilter(); this.high.type = 'highshelf'; this.high.frequency.value = 4500;
+    this.shelf.connect(this.high).connect(this.master).connect(comp); this.output = c.createGain(); this.output.gain.value = 0.88; comp.connect(this.output).connect(c.destination);
+    // bus = เพลงในเกม, drive = เบสของเกม (อัดให้แตกนิด ๆ ลำโพงเล็กจะได้ยินเบสด้วย)
+    this.bus = c.createGain(); this.bus.connect(this.shelf);
+    this.drive = c.createWaveShaper(); this.drive.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 2.4)); this.drive.oversample = '2x'; this.drive.connect(this.high);
     this.fx = c.createGain(); this.fx.gain.value = 0.5; this.fx.connect(comp);
     this.noise = c.createBuffer(1, c.sampleRate * 0.3, c.sampleRate);
     const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -25,7 +30,11 @@ export class Music {
 
   get playing() { return this.kind !== 'off' && !(this.kind === 'yt' && this.ytState !== 1); }
   beat(now = performance.now()) { return (now - this.t0) / 60000 * this.bpm; }
-  pulse() { if (!this.playing) return 0; const b = this.beat(); return Math.exp(-(b - Math.floor(b)) * 4.5); }
+  pulse() {
+    const slam = Math.exp(-(performance.now() - this.slamAt) / 260) * 1.6;
+    if (!this.playing) return slam < 0.01 ? 0 : slam;
+    const b = this.beat(); return Math.max(slam, Math.exp(-(b - Math.floor(b)) * 4.5));
+  }
 
   playSong(i) {
     this.init(); this.stopYT();
@@ -36,14 +45,53 @@ export class Music {
 
   schedule() {
     if (this.ctx) {
-      this.master.gain.setTargetAtTime(this.volume * this.level, this.ctx.currentTime, 0.1);
-      this.shelf.gain.setTargetAtTime(this.bassBoost, this.ctx.currentTime, 0.1);
+      const t = this.ctx.currentTime;
+      this.master.gain.setTargetAtTime(this.main * this.level, t, 0.05);
+      this.bus.gain.setTargetAtTime(this.volume, t, 0.05);
+      this.shelf.gain.setTargetAtTime(Math.min(20, this.bassBoost + this.bass * 15), t, 0.05);
+      this.high.gain.setTargetAtTime((this.treble - 0.4) * 20, t, 0.05);
     }
+    if (this.kind === 'yt') { this.trackYT(); this.layer(); }
     if (this.kind !== 'syn') return;
     const d = 60 / this.bpm / 4, now = this.ctx.currentTime;
     // แท็บถูกพักไว้นาน: ข้ามไปจังหวะปัจจุบันแทนการเล่นรวบ
     if (this.next < now - 0.2) { const k = Math.ceil((now - this.next) / d); this.step += k; this.next += k * d; }
     while (this.next < now + 0.18) { this.playStep(this.step++, this.next, d); this.next += d; }
+  }
+
+  // เกาะเวลาของคลิปไว้ คลิปสะดุดหรือวนใหม่จังหวะก็ยังตรง
+  trackYT() {
+    if (!this.ytReady || this.ytState !== 1) return;
+    const v = this.yt.getCurrentTime(); if (!Number.isFinite(v) || v === this.lastV) return;
+    this.lastV = v; this.offs.push(performance.now() - v * 1000); if (this.offs.length > 15) this.offs.shift();
+    if (this.offs.length < 5 || !this.synced) return;
+    const start = this.videoStart();
+    if (this.anchor === null) { this.anchor = (this.t0 - start) / 1000; return; }
+    const diff = start + this.anchor * 1000 - this.t0; this.t0 += Math.abs(diff) < 120 ? diff * 0.1 : diff;
+  }
+  videoStart() { return [...this.offs].sort((a, b) => a - b)[this.offs.length >> 1]; }
+  // เบสกับฉาบของเกมที่เล่นทับเพลง YouTube (k นับทีละครึ่งจังหวะ)
+  layer() {
+    if (!this.synced || this.anchor === null || !this.playing) { this.k = null; return; }
+    const now = performance.now(), half = 30000 / this.bpm, cur = Math.ceil((now + 15 - this.t0) / half);
+    if (this.k == null || this.k < cur || this.k > cur + 4) this.k = cur;
+    for (; this.t0 + this.k * half < now + 180; this.k++) {
+      const t = this.ctx.currentTime + (this.t0 + this.k * half - now) / 1000, q = ((this.k % 8) + 8) % 8;
+      const sub = this.bass * (1 + this.bassBoost / 18);
+      if (sub > 0.02 && q % 2 === 0) this.boom(t, sub, 0.42);
+      else if (sub > 0.5 && q === 7) this.boom(t, sub * 0.6, 0.22);
+      if (this.treble > 0.02 && q % 2 === 1) this.hit(t, 0.07, 8000, this.treble * 0.45, this.high);
+    }
+  }
+  boom(t, v, len, from = 130, to = 43) {
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len * 0.3); this.env(g, t, Math.min(1.3, v), len);
+    o.connect(g).connect(this.drive); o.start(t); o.stop(t + len + 0.02);
+  }
+  // ปุ่มกระแทกเบส
+  drop() {
+    const now = performance.now(); if (!this.ctx || now - this.slamAt < 600) return false;
+    this.slamAt = now; this.boom(this.ctx.currentTime + 0.01, 1.3, 1.5, 150, 34); return true;
   }
 
   playStep(n, t, d) {
@@ -63,14 +111,14 @@ export class Music {
   kick(t) {
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(44, t + 0.11); this.env(g, t, 0.95, 0.3);
-    o.connect(g).connect(this.shelf); o.start(t); o.stop(t + 0.32);
+    o.connect(g).connect(this.bus); o.start(t); o.stop(t + 0.32);
   }
-  hit(t, len, f, v) {
+  hit(t, len, f, v, out = this.bus) {
     const s = this.ctx.createBufferSource(), h = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
     s.buffer = this.noise; h.type = 'highpass'; h.frequency.value = f; this.env(g, t, v, len);
-    s.connect(h).connect(g).connect(this.shelf); s.start(t); s.stop(t + len + 0.02);
+    s.connect(h).connect(g).connect(out); s.start(t); s.stop(t + len + 0.02);
   }
-  tone(t, f, len, type, v, cut, out = this.shelf) {
+  tone(t, f, len, type, v, cut, out = this.bus) {
     const o = this.ctx.createOscillator(), l = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
     o.type = type; o.frequency.value = f; l.type = 'lowpass'; l.frequency.value = cut; this.env(g, t, v, len);
     o.connect(l).connect(g).connect(out); o.start(t); o.stop(t + len + 0.02);
@@ -86,14 +134,14 @@ export class Music {
   // เคาะจังหวะเอง ใช้กับเพลง YouTube เพราะเบราว์เซอร์อ่านเสียงจาก YouTube ไม่ได้
   tap() {
     const now = performance.now();
-    if (this.taps.length && now - this.taps.at(-1) > 2000) this.taps = [];
-    this.taps.push(now); if (this.taps.length > 8) this.taps.shift();
-    if (this.taps.length < 4) return null;
-    const bpm = 60000 / ((now - this.taps[0]) / (this.taps.length - 1));
-    if (bpm < 50 || bpm > 220) return null;
-    this.bpm = bpm; this.t0 = now;
-    return Math.round(bpm);
+    if (!this.taps.length || now - this.taps.at(-1) > 2000) { this.taps = []; this.before = this.synced ? { bpm: this.bpm, t0: this.t0 } : null; }
+    this.taps.push(now); if (this.taps.length > 32) this.taps.shift();
+    const f = fitTaps(this.taps, this.before); if (!f) return false;
+    Object.assign(this, f); this.synced = true; this.anchor = this.offs.length >= 5 ? (this.t0 - this.videoStart()) / 1000 : null;
+    return true;
   }
+  nudge(ms) { if (!this.synced || this.anchor === null) return false; this.anchor += ms / 1000; this.t0 += ms; return true; }
+  sync(bpm, anchor) { this.bpm = bpm; this.anchor = anchor; this.synced = true; if (this.offs.length >= 5) this.t0 = this.videoStart() + anchor * 1000; }
 
   // ---------- YouTube (ตัวเล่นทางการ ต้องเห็นบนจอตามกติกา YouTube) ----------
   loadAPI() {
@@ -106,7 +154,7 @@ export class Music {
     }));
   }
   async playYT(id, pos = 0) {
-    this.init(); this.kind = 'yt'; this.videoId = id; this.ytState = -1; this.bpm = 120;
+    this.init(); this.kind = 'yt'; this.videoId = id; this.ytState = -1; this.bpm = 120; this.synced = false; this.anchor = null; this.taps = []; this.offs = [];
     document.getElementById('ytbox').hidden = false;
     await this.loadAPI();
     if (this.kind !== 'yt' || this.videoId !== id) return;
@@ -120,7 +168,7 @@ export class Music {
           else if (this.videoId !== id) this.yt.loadVideoById(this.videoId);
           else this.yt.playVideo();
         },
-        onStateChange: e => { this.ytState = e.data; if (e.data === 0 && this.kind === 'yt') this.yt.playVideo(); },
+        onStateChange: e => { this.ytState = e.data; this.offs = []; if (e.data === 0 && this.kind === 'yt') this.yt.playVideo(); },
         onError: e => this.onError?.([101, 150].includes(e.data) ? 'เจ้าของคลิปนี้ไม่ให้เล่นนอก YouTube ลองลิงก์อื่น' : 'เล่นคลิปนี้ไม่ได้ ลองลิงก์อื่น'),
       },
     });
@@ -128,11 +176,11 @@ export class Music {
   stopYT() { document.getElementById('ytbox').hidden = true; if (this.ytReady) this.yt.stopVideo(); }
   setLevel(v) {
     this.level = v;
-    const vol = Math.round(100 * this.volume * v);
+    const vol = Math.round(100 * this.volume * this.main * v);
     if (this.ytReady && this.kind === 'yt' && vol !== this.lastVol) this.yt.setVolume((this.lastVol = vol));
   }
   snapshot() {
-    if (this.kind === 'yt') return { kind: 'yt', id: this.videoId, pos: this.ytReady ? this.yt.getCurrentTime() || 0 : 0 };
+    if (this.kind === 'yt') return { kind: 'yt', id: this.videoId, pos: this.ytReady ? this.yt.getCurrentTime() || 0 : 0, ...(this.synced && this.anchor !== null ? { bpm: this.bpm, a: this.anchor } : {}) };
     return this.kind === 'syn' ? { kind: 'syn', i: this.songIndex } : { kind: 'off' };
   }
 }

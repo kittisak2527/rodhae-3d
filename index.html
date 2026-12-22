@@ -41,6 +41,7 @@
     <nav>
       <button data-open="missions">🎯 <span>ภารกิจ</span></button>
       <button data-open="music">🎵 <span>เพลง</span></button>
+      <button id="mixbtn" aria-pressed="false">🎚️ <span>มิกเซอร์</span></button>
       <button data-open="room">👥 <span id="roomlbl">เล่นกับเพื่อน</span></button>
       <button id="micbtn" aria-pressed="false">🎙️ <span>ไมค์ปิด</span></button>
       <button id="nightbtn" aria-label="สลับกลางวันกลางคืน">🌙</button>
@@ -48,6 +49,14 @@
   </header>
 
   <div id="ytbox" hidden><div id="ytplayer"></div></div>
+  <section id="mixer" aria-label="มิกเซอร์" hidden>
+    <div class="mixtop"><b>🎚️ มิกเซอร์รถแห่</b><button id="mixclose" aria-label="ปิดมิกเซอร์">✕</button></div>
+    <div id="faders"></div>
+    <div id="presets"></div>
+    <div id="beatrow"><button id="early" aria-label="เลื่อนเบสให้เร็วขึ้น">◀ เร็ว</button><button id="tapbtn">🥁 เคาะจังหวะ</button><button id="late" aria-label="เลื่อนเบสให้ช้าลง">ช้า ▶</button></div>
+    <button id="slambtn">💥 กระแทกเบส</button>
+    <p id="mixmsg" role="status"></p>
+  </section>
   <button id="showbtn" class="big" hidden></button>
   <button id="editbtn" class="big">🔧 แต่งรถ</button>
 
@@ -55,7 +64,7 @@
     <div class="pad"><button data-k="left" aria-label="เลี้ยวซ้าย">◀</button><button data-k="right" aria-label="เลี้ยวขวา">▶</button></div>
     <div class="pad"><button id="hornbtn" aria-label="บีบแตร">📯</button><button data-k="down" aria-label="ถอยหลัง">▼</button><button data-k="up" aria-label="เดินหน้า">▲</button></div>
   </div>
-  <p id="hint">ขับ: W A S D หรือปุ่มลูกศร · แตร: H · ลากเมาส์หมุนกล้อง</p>
+  <p id="hint">ขับ: W A S D หรือปุ่มลูกศร · แตร: H · กระแทกเบส: B · ลากเมาส์หมุนกล้อง</p>
 
   <section id="editor" hidden>
     <div class="tabs" role="tablist">
@@ -82,10 +91,8 @@
     <label for="yturl">เพลงจาก YouTube</label>
     <div class="row"><input id="yturl" placeholder="วางลิงก์ YouTube ตรงนี้" autocomplete="off"><button>เปิด</button></div>
   </form>
-  <div class="row"><button id="tapbtn">🥁 เคาะจังหวะ</button><span id="bpm"></span></div>
-  <p class="note">เพลง YouTube: เคาะปุ่มนี้ตามเพลงอย่างน้อย 4 ครั้ง ไฟกับลำโพงจะเต้นตรงจังหวะ</p>
-  <label for="vol">ความดัง</label><input id="vol" type="range" min="0" max="100" value="70">
-  <div class="row"><button id="stopbtn">⏹ หยุดเพลง</button><form method="dialog"><button>ปิด</button></form></div>
+  <p class="note">ปรับเสียง บูสต์เบส และเคาะจังหวะเพลง YouTube ได้ในมิกเซอร์</p>
+  <div class="row"><button id="openmix">🎚️ มิกเซอร์</button><button id="stopbtn">⏹ หยุดเพลง</button><form method="dialog"><button>ปิด</button></form></div>
 </dialog>
 
 <dialog id="room">

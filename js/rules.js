@@ -110,6 +110,28 @@ export function parseYouTube(text) {
   return id && /^[\w-]{11}$/.test(id) ? id : null;
 }
 
+// หาจังหวะเพลงจากเวลาที่เคาะ (มิลลิวินาที) prev = จังหวะที่ตั้งไว้ก่อนเริ่มเคาะรอบนี้
+export function fitTaps(taps, prev = null) {
+  const n = taps.length; if (n < 4) return null;
+  const mi = (n - 1) / 2, mt = taps.reduce((a, b) => a + b, 0) / n;
+  let up = 0, dn = 0; taps.forEach((t, i) => { up += (i - mi) * (t - mt); dn += (i - mi) ** 2; });
+  const raw = 60000 / (up / dn);
+  if (!(raw >= 50 && raw <= 220)) return null;
+  const at = bpm => ({ bpm, t0: mt - mi * 60000 / bpm });
+  if (prev && Math.abs(raw / prev.bpm - 1) < 0.04) {
+    // เคาะซ้ำเพลงเดิม: ช่วงเวลายาวทำให้คำนวณความเร็วได้แม่นขึ้น
+    const f = at(prev.bpm), k = Math.round((f.t0 - prev.t0) / 60000 * prev.bpm), exact = 60000 * k / (f.t0 - prev.t0);
+    return k >= 32 && Math.abs(exact / prev.bpm - 1) < 0.015 ? { bpm: exact, t0: f.t0 } : f;
+  }
+  return at(n < 12 ? Math.round(raw) : Math.round(raw * 2) / 2);
+}
+
+export const MIX = { volume: 0.8, bass: 0.6, treble: 0.4, main: 0.8 };
+export const MIX_PRESETS = { 'ปกติ': { bass: 0.3, treble: 0.4 }, 'เบสแน่น': { bass: 0.65, treble: 0.4 }, 'เบสถล่ม': { bass: 1, treble: 0.5 } };
+export function sanitizeMix(m) {
+  return Object.fromEntries(Object.entries(MIX).map(([k, d]) => [k, Number.isFinite(m?.[k]) ? Math.min(1, Math.max(0, m[k])) : d]));
+}
+
 export function fmtTime(sec) {
   const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = Math.floor(sec) % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
