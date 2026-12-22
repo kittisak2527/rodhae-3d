@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>รถแห่ซิ่ง 3D</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔊</text></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<section id="login" class="screen">
+  <div class="card">
+    <h1>รถแห่ซิ่ง <span>3D</span></h1>
+    <p>แต่งลำโพง ขับไปโชว์ เก็บเงินซื้อรถคันใหญ่</p>
+    <div id="profiles"></div>
+    <form id="newform">
+      <label for="nick">ชื่อเล่นในเกม</label>
+      <input id="nick" maxlength="14" autocomplete="off" placeholder="เช่น น้องแชมป์">
+      <div id="avatars" role="radiogroup" aria-label="เลือกรูปประจำตัว"></div>
+      <button class="big">สร้างตัวละคร</button>
+    </form>
+    <button id="fbbtn" class="fb" hidden>เข้าด้วย Facebook</button>
+    <p id="loginmsg" role="status"></p>
+  </div>
+</section>
+
+<div id="game" hidden>
+  <header id="hud">
+    <div class="chip" id="who"></div>
+    <div class="chip coin">🪙 <b id="coins">0</b></div>
+    <div class="chip">🔊 <b id="power">0</b></div>
+    <div class="chip opt">✨ <b id="showpt">0</b></div>
+    <div class="chip opt">⏱️ <b id="time">0:00</b></div>
+    <nav>
+      <button data-open="missions">🎯 <span>ภารกิจ</span></button>
+      <button data-open="music">🎵 <span>เพลง</span></button>
+      <button data-open="room">👥 <span id="roomlbl">เล่นกับเพื่อน</span></button>
+      <button id="micbtn" aria-pressed="false">🎙️ <span>ไมค์ปิด</span></button>
+      <button id="nightbtn" aria-label="สลับกลางวันกลางคืน">🌙</button>
+    </nav>
+  </header>
+
+  <div id="ytbox" hidden><div id="ytplayer"></div></div>
+  <button id="showbtn" class="big" hidden></button>
+  <button id="editbtn" class="big">🔧 แต่งรถ</button>
+
+  <div id="drive">
+    <div class="pad"><button data-k="left" aria-label="เลี้ยวซ้าย">◀</button><button data-k="right" aria-label="เลี้ยวขวา">▶</button></div>
+    <div class="pad"><button id="hornbtn" aria-label="บีบแตร">📯</button><button data-k="down" aria-label="ถอยหลัง">▼</button><button data-k="up" aria-label="เดินหน้า">▲</button></div>
+  </div>
+  <p id="hint">ขับ: W A S D หรือปุ่มลูกศร · แตร: H · ลากเมาส์หมุนกล้อง</p>
+
+  <section id="editor" hidden>
+    <div class="tabs" role="tablist">
+      <button data-tab="spk">🔊 ลำโพง</button><button data-tab="light">💡 ไฟ</button><button data-tab="deco">🌼 ตกแต่ง</button><button data-tab="paint">🎨 สีรถ</button><button data-tab="cars">🚚 เลือกรถ</button>
+      <button id="editdone" class="done">เสร็จแล้ว ✓</button>
+    </div>
+    <div id="tools"></div>
+    <div id="items"></div>
+  </section>
+
+  <section id="show" hidden>
+    <div class="showtop"><b id="showname"></b><span id="showscore">0</span><span id="showleft"></span></div>
+    <canvas id="lanes" width="360" height="460"></canvas>
+    <p>กด J K L หรือแตะ ให้ตรงเส้น</p>
+  </section>
+</div>
+
+<dialog id="missions"><h2>ภารกิจ</h2><div id="mlist"></div><form method="dialog"><button>ปิด</button></form></dialog>
+
+<dialog id="music">
+  <h2>เปิดเพลง</h2>
+  <div id="songs"></div>
+  <form id="ytform">
+    <label for="yturl">เพลงจาก YouTube</label>
+    <div class="row"><input id="yturl" placeholder="วางลิงก์ YouTube ตรงนี้" autocomplete="off"><button>เปิด</button></div>
+  </form>
+  <div class="row"><button id="tapbtn">🥁 เคาะจังหวะ</button><span id="bpm"></span></div>
+  <p class="note">เพลง YouTube: เคาะปุ่มนี้ตามเพลงอย่างน้อย 4 ครั้ง ไฟกับลำโพงจะเต้นตรงจังหวะ</p>
+  <label for="vol">ความดัง</label><input id="vol" type="range" min="0" max="100" value="70">
+  <div class="row"><button id="stopbtn">⏹ หยุดเพลง</button><form method="dialog"><button>ปิด</button></form></div>
+</dialog>
+
+<dialog id="room">
+  <h2>เล่นกับเพื่อน</h2>
+  <div id="roomoff">
+    <button id="hostbtn" class="big">สร้างห้องใหม่</button>
+    <form id="joinform"><label for="code">หรือใส่รหัสห้องของเพื่อน</label><div class="row"><input id="code" maxlength="6" autocomplete="off" placeholder="รหัส 6 ตัว"><button>เข้าห้อง</button></div></form>
+  </div>
+  <div id="roomon" hidden>
+    <p>รหัสห้อง</p><output id="roomcode"></output>
+    <button id="copybtn">คัดลอกลิงก์ชวนเพื่อน</button>
+    <ul id="players"></ul>
+    <button id="leavebtn">ออกจากห้อง</button>
+  </div>
+  <p id="roommsg" role="status"></p>
+  <p class="note">เล่นได้ไม่เกิน 3 คน ให้รหัสห้องเฉพาะคนที่รู้จักเท่านั้น</p>
+  <form method="dialog"><button>ปิด</button></form>
+</dialog>
+
+<div id="toasts" role="status" aria-live="polite"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
