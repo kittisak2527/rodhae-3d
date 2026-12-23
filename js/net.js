@@ -1,11 +1,10 @@
 // ห้องเล่นด้วยกัน: เจ้าของห้องเป็นศูนย์กลาง เพื่อนต่อตรงถึงกันด้วย WebRTC (PeerJS ใช้แค่ช่วยจับคู่)
 import { CONFIG } from './config.js';
-const PREFIX = 'rodhae3d-v1-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const PREFIX = 'rodhae3d-v2-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), n => ABC[n % ABC.length]).join('');
-export const cleanCode = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 
 const ERR = {
-  'peer-unavailable': 'ไม่เจอห้องนี้ ลองเช็กรหัสอีกที', 'unavailable-id': 'รหัสห้องซ้ำ ลองสร้างใหม่', network: 'ต่ออินเทอร์เน็ตไม่ได้',
+  'peer-unavailable': 'ไม่เจอห้องนี้ เช็กรหัส แล้วให้ทุกคนปิดเกมเปิดใหม่ให้เป็นรุ่นเดียวกัน', 'unavailable-id': 'รหัสนี้มีคนใช้อยู่ ลองตั้งรหัสอื่น หรือรอสักครู่แล้วลองใหม่', network: 'ต่ออินเทอร์เน็ตไม่ได้',
   'browser-incompatible': 'เบราว์เซอร์นี้เล่นออนไลน์ไม่ได้ ลองใช้ Chrome',
 };
 
@@ -26,8 +25,8 @@ export class Net {
     });
   }
 
-  async host() {
-    this.leave(); const code = newCode();
+  async host(code = newCode()) {
+    this.leave();
     try { await this.open(PREFIX + code); } catch (e) { this.leave(); throw e; }
     this.isHost = true; this.code = code;
     this.peer.on('connection', c => {
@@ -67,7 +66,7 @@ export class Net {
         this.failJoin = e => { clearTimeout(to); bad(e); };
         c.on('data', m => {
           if (!m || typeof m !== 'object') return;
-          if (m.t === 'full') { this.failJoin?.(new Error('ห้องนี้เต็มแล้ว (เล่นได้ 3 คน)')); return; }
+          if (m.t === 'full') { this.failJoin?.(new Error(`ห้องนี้เต็มแล้ว (เล่นได้ ${CONFIG.MAX_PLAYERS} คน)`)); return; }
           if (m.t === 'roster' && Array.isArray(m.ids)) {
             const ids = new Set(m.ids.filter(i => typeof i === 'string').slice(0, CONFIG.MAX_PLAYERS)), old = this.members;
             this.members = ids; clearTimeout(to);

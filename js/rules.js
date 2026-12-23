@@ -43,6 +43,7 @@ export const MISSIONS = [
   { id: 'pow150', name: 'ทำพลังเสียงให้ถึง 150', reward: 300, ok: s => stats(s.build).power >= 150 },
   { id: 'zones', name: 'ไปโชว์ให้ครบทั้ง 4 งาน', reward: 800, ok: s => ZONES.every(z => s.zones.includes(z.id)) },
   { id: 'paint1', name: 'ชนะสาดสีสงกรานต์ครั้งแรก', reward: 300, ok: s => s.paintWins >= 1 },
+  { id: 'hunt1', name: 'ชนะแปลงร่างซ่อนแอบครั้งแรก', reward: 300, ok: s => s.huntWins >= 1 },
   { id: 'big', name: 'เป็นเจ้าของสิบล้อยักษ์', reward: 1000, ok: s => s.owned.includes('ten') },
 ];
 
@@ -94,13 +95,29 @@ export function placeCost(b, key, part) {
 }
 
 export function reward(zone, score, show, friendsNear) {
-  return Math.round((zone.base + score) * (1 + show / 200) * (1 + 0.25 * friendsNear));
+  return Math.round((zone.base + score) * (1 + show / 200) * (1 + 0.25 * Math.min(3, friendsNear)));
 }
 
 // รางวัลสาดสีสงกรานต์: แพ้ก็ได้เงิน เล่นไม่จบเพราะสนามปิดได้ตามเวลาที่เล่น
 export function paintReward({ mine, other, splats, friends, level, frac }) {
   const win = mine > other && frac > 0.9, k = { easy: 1, normal: 1.2, hard: 1.5 }[level] ?? 1;
-  return { win, coins: Math.round((150 + mine * 4 + (win ? 150 : 0)) * k * (1 + 0.25 * friends) * Math.min(1, Math.max(0, frac))) + Math.min(30, splats) * 10 };
+  return { win, coins: Math.round((150 + mine * 4 + (win ? 150 : 0)) * k * (1 + 0.25 * Math.min(3, friends)) * Math.min(1, Math.max(0, frac))) + Math.min(30, splats) * 10 };
+}
+
+// รางวัลซ่อนแอบ: คนซ่อนได้ตามเวลาที่รอด คนหาได้ตามจำนวนที่จับได้ โดนจับแล้วช่วยหาก็ได้เพิ่ม
+export function huntReward({ role, win, lived, catches, taunts, friends, frac }) {
+  const base = role === 'hide' ? 150 + lived * 1.5 : 150;
+  return { win, coins: Math.round((base + (win ? 200 : 0)) * (1 + 0.25 * Math.min(3, friends)) * Math.min(1, Math.max(0, frac))) + Math.min(6, catches) * 70 + Math.min(10, taunts) * 15 };
+}
+
+// รหัสห้อง: ตั้งเองได้ 6-10 ตัว อังกฤษหรือตัวเลข
+export const cleanCode = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+export function checkCode(raw) {
+  const s = String(raw ?? '').trim(), c = cleanCode(s);
+  if (/[^A-Za-z0-9\s-]/.test(s)) return 'รหัสใช้ได้เฉพาะตัวอังกฤษกับตัวเลข';
+  if (c.length < 6 || s.replace(/[\s-]/g, '').length > 10) return 'รหัสต้องมี 6-10 ตัว';
+  if (/^(.)\1+$/.test(c) || '01234567890'.includes(c) || '09876543210'.includes(c)) return 'รหัสนี้เดาง่ายเกินไป ลองผสมตัวอักษรกับตัวเลข';
+  return '';
 }
 
 export function parseYouTube(text) {

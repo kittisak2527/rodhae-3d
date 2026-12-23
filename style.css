@@ -56,8 +56,8 @@ label { display: block; margin: 12px 0 4px; color: var(--dim); }
 #mixmsg { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--dim); }
 #mixbtn[aria-pressed=true] { background: #434c86; }
 #game:has(#show:not([hidden])) #mixer { display: none; }
-#showbtn { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 5; background: var(--pink); color: #fff; font-size: 21px; }
-#editbtn { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 5; }
+#showbtn { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: 150px; z-index: 5; background: var(--pink); color: #fff; font-size: 21px; }
+#editbtn { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: 44px; z-index: 5; }
 #hint { position: fixed; bottom: 8px; left: 0; right: 0; text-align: center; margin: 0; font-size: 14px; text-shadow: 0 1px 4px #000; pointer-events: none; }
 #drive { position: fixed; bottom: 20px; left: 14px; right: 14px; display: none; justify-content: space-between; pointer-events: none; z-index: 4; }
 .pad { display: flex; gap: 10px; pointer-events: auto; }
@@ -105,40 +105,48 @@ dialog > form[method=dialog] { margin-top: 12px; text-align: right; }
 #toasts div { background: #0f1226f2; border-radius: 12px; padding: 9px 18px; font-size: 17px; text-align: center; animation: pop .2s; }
 @keyframes pop { from { transform: scale(.8); opacity: 0; } }
 
-#paintui, #paintarea, #hurt { position: fixed; inset: 0; }
-#paintui { z-index: 9; }
-#paintarea { touch-action: none; cursor: crosshair; }
+:is(#paintui, #huntui), :is(#paintarea, #huntarea), #hurt { position: fixed; inset: 0; }
+:is(#paintui, #huntui) { z-index: 9; }
+:is(#paintarea, #huntarea) { touch-action: none; cursor: crosshair; }
 #hurt { pointer-events: none; opacity: 0; }
-#game:has(~ #paintui:not([hidden])) > :not(#ytbox) { visibility: hidden; }
-#game:has(~ #paintui:not([hidden])) #ytbox { z-index: 10; }
-#painthud { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--panel); border-radius: 14px; padding: 7px 14px; font-size: 18px; font-variant-numeric: tabular-nums; pointer-events: none; }
+#game:has(~ :is(#paintui, #huntui):not([hidden])) > :not(#ytbox) { visibility: hidden; }
+#game:has(~ :is(#paintui, #huntui):not([hidden])) #ytbox { z-index: 10; }
+:is(#painthud, #hunthud) { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: var(--panel); border-radius: 14px; padding: 7px 14px; font-size: 18px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .turfbar { width: 220px; height: 16px; border-radius: 8px; overflow: hidden; background: #e9e4d8; display: flex; justify-content: space-between; }
-#painttime { font-weight: 700; font-size: 22px; color: var(--yel); min-width: 50px; text-align: right; }
-#paintmsg { position: fixed; top: 24%; left: 0; right: 0; margin: 0; text-align: center; font-size: 34px; font-weight: 700; text-shadow: 0 2px 8px #000a; pointer-events: none; }
+:is(#painttime, #hunttime) { font-weight: 700; font-size: 22px; color: var(--yel); min-width: 50px; text-align: right; }
+:is(#paintmsg, #huntmsg) { position: fixed; top: 24%; left: 0; right: 0; margin: 0; text-align: center; font-size: 34px; font-weight: 700; text-shadow: 0 2px 8px #000a; pointer-events: none; }
 #ink { position: fixed; right: 16px; top: 50%; width: 22px; height: 150px; margin-top: -75px; border-radius: 11px; border: 3px solid #fff; background: #0006; overflow: hidden; pointer-events: none; }
 #inkfill { position: absolute; bottom: 0; left: 0; right: 0; }
-#paintquit { position: fixed; right: 12px; top: 12px; }
-#painthint { position: fixed; bottom: 8px; left: 0; right: 0; margin: 0; text-align: center; font-size: 14px; text-shadow: 0 1px 4px #000; pointer-events: none; }
-#joy, #painttouch { display: none; position: fixed; bottom: 26px; touch-action: none; }
-#joy { left: 24px; width: 124px; height: 124px; border-radius: 50%; background: #1b1f3a99; place-items: center; }
-#nub { width: 54px; height: 54px; border-radius: 50%; background: #fffc; }
-#painttouch { right: 20px; gap: 12px; align-items: end; }
-#painttouch button { border-radius: 50%; padding: 0; width: 74px; height: 74px; font-size: 28px; line-height: 1; background: #1b1f3acc; touch-action: none; }
-#painttouch #firebtn { width: 96px; height: 96px; background: var(--pink); }
-#painttouch small { display: block; font-size: 13px; margin-top: 3px; }
-@media (pointer: coarse) { #joy { display: grid; } #painttouch { display: flex; } #painthint { display: none; } }
-#paintresult { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, 94vw); background: #1b1f3a; border-radius: 18px; padding: 20px 24px; text-align: center; }
-#paintresult h2 { margin: 0 0 12px; font-size: 32px; }
-#paintresult .turfbar { width: 100%; height: 26px; border-radius: 13px; }
-#paintresult p { margin: 10px 0; }
-#paintresult .row { justify-content: center; }
-#rescoin { font-size: 36px; font-weight: 700; color: var(--yel); }
+:is(#paintquit, #huntquit) { position: fixed; right: 12px; top: 12px; }
+:is(#painthint, #hunthint) { position: fixed; bottom: 8px; left: 0; right: 0; margin: 0; text-align: center; font-size: 14px; text-shadow: 0 1px 4px #000; pointer-events: none; }
+:is(#joy, #hjoy), :is(#painttouch, #hunttouch) { display: none; position: fixed; bottom: 26px; touch-action: none; }
+:is(#joy, #hjoy) { left: 24px; width: 124px; height: 124px; border-radius: 50%; background: #1b1f3a99; place-items: center; }
+:is(#nub, #hnub) { width: 54px; height: 54px; border-radius: 50%; background: #fffc; }
+:is(#painttouch, #hunttouch) { right: 20px; gap: 12px; align-items: end; }
+:is(#painttouch, #hunttouch) button { border-radius: 50%; padding: 0; width: 74px; height: 74px; font-size: 28px; line-height: 1; background: #1b1f3acc; touch-action: none; }
+:is(#painttouch, #hunttouch) :is(#firebtn, #huntact) { width: 96px; height: 96px; background: var(--pink); }
+:is(#painttouch, #hunttouch) small { display: block; font-size: 13px; margin-top: 3px; }
+@media (pointer: coarse) { :is(#joy, #hjoy) { display: grid; } :is(#painttouch, #hunttouch) { display: flex; } :is(#painthint, #hunthint) { display: none; } }
+:is(#paintresult, #huntresult) { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, 94vw); background: #1b1f3a; border-radius: 18px; padding: 20px 24px; text-align: center; }
+:is(#paintresult, #huntresult) h2 { margin: 0 0 12px; font-size: 32px; }
+:is(#paintresult, #huntresult) .turfbar { width: 100%; height: 26px; border-radius: 13px; }
+:is(#paintresult, #huntresult) p { margin: 10px 0; }
+:is(#paintresult, #huntresult) .row { justify-content: center; }
+:is(#rescoin, #huntcoin) { font-size: 36px; font-weight: 700; color: var(--yel); }
 #joinpaint { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); z-index: 8; background: var(--pink); color: #fff; white-space: nowrap; }
-#weapons { display: flex; gap: 8px; } #weapons .item { flex: 1; width: auto; }
-#levels { display: flex; gap: 6px; margin-bottom: 14px; } #levels button { flex: 1; }
-@media (max-width: 760px) { #painthud .turfbar { width: 110px; } #painthud { left: 10px; transform: none; font-size: 15px; } #paintmsg { font-size: 26px; } }
+.cards { display: flex; gap: 8px; margin-bottom: 8px; } .cards .item { flex: 1; width: auto; min-width: 0; }
+.picks { display: flex; gap: 6px; margin-bottom: 14px; } .picks button { flex: 1; padding: 8px 6px; }
+#mini > .row { position: sticky; bottom: -18px; background: #1b1f3a; padding: 10px 0; }
+#huntarea { cursor: grab; }
+#blind { position: fixed; inset: 0; background: #0b0d1a; display: grid; place-content: center; text-align: center; font-size: 20px; pointer-events: none; }
+#blindnum { font-size: 110px; line-height: 1; color: var(--yel); }
+#hunthud, #huntmsg, #huntquit { z-index: 1; }
+#huntphase { font-size: 14px; color: var(--dim); }
+#hunttouch button:disabled { opacity: .4; }
+#hunttouch small { white-space: nowrap; font-size: 12px !important; }
+@media (max-width: 760px) { :is(#painthud, #hunthud) .turfbar { width: 110px; } :is(#painthud, #hunthud) { left: 10px; transform: none; font-size: 15px; } :is(#paintmsg, #huntmsg) { font-size: 26px; } }
 
-@media (max-width: 1080px) { #hud nav button span { display: none; } }
+@media (max-width: 1360px) { #hud nav button span { display: none; } }
 @media (max-width: 760px) { .opt { display: none; } #hud { flex-wrap: wrap; } .chip, #hud nav button { padding: 5px 9px; font-size: 14px; } #ytbox { top: 92px; width: 240px; } #mixer { top: 300px; } #show { right: 50%; transform: translate(50%, -50%); } }
 .tabs, #tools { scrollbar-width: none; }
 #items { scrollbar-width: thin; scrollbar-color: #59619c transparent; }
@@ -152,12 +160,23 @@ dialog > form[method=dialog] { margin-top: 12px; text-align: right; }
   #mixer { width: 392px; display: grid; grid-template-columns: 172px 1fr; column-gap: 10px; align-items: center; }
   #mixer .mixtop, #mixmsg { grid-column: 1 / -1; } #faders { grid-row: 2 / span 3; } #mixer #presets, #mixer #beatrow { margin: 2px 0; } #presets button, #beatrow button { padding: 5px 3px; font-size: 13px; }
   #mixmsg { margin-top: 3px; }
-  #game:has(~ #paintui:not([hidden])) #ytbox { top: 8px; }
-  #paintui #painthud { left: auto; right: 74px; transform: none; padding: 5px 10px; font-size: 15px; } #paintui #painthud .turfbar { width: 120px; }
+  #game:has(~ :is(#paintui, #huntui):not([hidden])) #ytbox { top: 8px; }
+  :is(#paintui, #huntui) :is(#painthud, #hunthud) { left: auto; right: 74px; transform: none; padding: 5px 10px; font-size: 15px; } :is(#paintui, #huntui) :is(#painthud, #hunthud) .turfbar { width: 120px; }
   #toasts { width: max-content; max-width: 96vw; } #toasts div { font-size: 14px; padding: 6px 14px; }
-  #joy { bottom: 12px; } #painttouch { bottom: 14px; }
-  #paintmsg { left: 260px; font-size: 24px; }
-  #paintresult { padding: 12px 16px; left: 258px; right: 10px; width: auto; max-width: 440px; margin: auto; transform: translateY(-50%); } #paintresult h2 { font-size: 24px; margin-bottom: 6px; } #paintresult p { margin: 5px 0; } #rescoin { font-size: 28px; }
+  :is(#joy, #hjoy) { bottom: 12px; } :is(#painttouch, #hunttouch) { bottom: 14px; }
+  :is(#paintmsg, #huntmsg) { left: 260px; font-size: 24px; }
+  :is(#paintresult, #huntresult) { padding: 12px 16px; left: 258px; right: 10px; width: auto; max-width: 440px; margin: auto; transform: translateY(-50%); } :is(#paintresult, #huntresult) h2 { font-size: 24px; margin-bottom: 6px; } :is(#paintresult, #huntresult) p { margin: 5px 0; } :is(#rescoin, #huntcoin) { font-size: 28px; }
 }
-#paintui:has(#paintresult:not([hidden])) ~ #toasts { top: auto; bottom: 10px; }
+:is(#paintui, #huntui):has(:is(#paintresult, #huntresult):not([hidden])) ~ #toasts { top: auto; bottom: 10px; }
+/* ปุ่มบนจอ: เปิดเองได้บนคอมที่จอสัมผัส และโหมดจัดปุ่ม */
+body:is(.touch, .layout) #drive { display: flex; } body:is(.touch, .layout) :is(#joy, #hjoy) { display: grid; } body:is(.touch, .layout) :is(#painttouch, #hunttouch) { display: flex; }
+body.touch :is(#hint, #painthint, #hunthint) { display: none; }
+body.layout :is(#hud, #mixer, #ytbox, #showbtn, #joinpaint, #hint, #toasts) { display: none !important; }
+body.layout #paintui > :not(#joy):not(#painttouch) { display: none; }
+body.layout :is(#drive .pad button, #editbtn, #joy, #painttouch button) { outline: 2px dashed #fff; outline-offset: 2px; cursor: move; touch-action: none; }
+body.layout .laysel { outline: 4px solid var(--yel) !important; }
+#layoutui { position: fixed; top: 8px; left: 0; right: 0; margin: 0 auto; width: min(460px, 96vw); background: var(--panel); border-radius: 16px; padding: 10px 14px; z-index: 35; text-align: center; }
+#layoutui .row { justify-content: center; } #layoutui .row button { padding: 7px 10px; font-size: 15px; } #layoutui .done { background: var(--yel); color: #221a00; }
+#layoutui p { margin: 6px 0 2px; font-size: 14px; color: var(--dim); } #layoutui label { margin: 0; color: var(--txt); } #layoutui input { touch-action: none; }
+#hostform { margin-bottom: 14px; } #hostform .big { font-size: 16px; padding: 10px 14px; }
 @media (prefers-reduced-motion: reduce) { #toasts div { animation: none; } }

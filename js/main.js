@@ -4,12 +4,15 @@ import * as X from './rules.js';
 import { Truck, updateGlow } from './truck.js';
 import { World } from './world.js';
 import { Music, SONGS } from './audio.js';
-import { Net, cleanCode } from './net.js';
+import { Net } from './net.js';
+import { Layout } from './layout.js';
 import { PaintGame, WEAPONS, LEVELS } from './paint.js';
+import { HuntGame, BOT_LEVELS } from './hunt.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const toast = (msg, ms = 2800) => { const d = el('div', { textContent: msg }); $('toasts').append(d); setTimeout(() => d.remove(), ms); };
+const cleanCode = X.cleanCode, okCode = c => c.length >= 6;
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const coarse = matchMedia('(pointer: coarse)').matches;
 const AVATARS = ['😎', '🦁', '🐯', '🐵', '🐲', '🦖', '🐼', '🚀', '⚽', '👑'];
@@ -24,7 +27,7 @@ function fixProfile(p, id) {
   for (const v of owned) builds[v] = X.sanitizeBuild(p.builds?.[v] ? { ...p.builds[v], v } : X.newBuild(v));
   return {
     id, name: X.cleanText(p.name, 14) || 'นักแห่', avatar: AVATARS.includes(p.avatar) ? p.avatar : '😎', coins: Math.round(num(p.coins, CONFIG.START_COINS)),
-    sec: num(p.sec), shows: num(p.shows), zones: Array.isArray(p.zones) ? p.zones : [], done: Array.isArray(p.done) ? p.done : [], best: num(p.best), paintWins: num(p.paintWins),
+    sec: num(p.sec), shows: num(p.shows), zones: Array.isArray(p.zones) ? p.zones : [], done: Array.isArray(p.done) ? p.done : [], best: num(p.best), paintWins: num(p.paintWins), huntWins: num(p.huntWins),
     mix: X.sanitizeMix(p.mix), owned, builds, v: owned.includes(p.v) ? p.v : 'tuk',
   };
 }
@@ -91,12 +94,12 @@ if (CONFIG.FACEBOOK_APP_ID) {
 
 function start(p) {
   me = p; demo.dispose(); music.init(); setMix(me.mix);
-  truck = new Truck(build()); truck.group.position.set(0, 0, 4); truck.group.rotation.y = -0.6; scene.add(truck.group);
+  truck = new Truck(build()); truck.group.position.set(Math.random() * 16 - 8, 0, Math.random() * 14 - 7); truck.group.rotation.y = -0.6; scene.add(truck.group);
   $('login').hidden = true; $('game').hidden = false; $('who').textContent = `${me.avatar} ${me.name}`;
   hud(); save();
   if (!me.shows) toast('กด 🔧 แต่งรถ แล้วขับไปที่วงสีเหลืองเพื่อเปิดโชว์', 6000);
   const code = cleanCode(new URLSearchParams(location.search).get('room'));
-  if (code.length === 6) { $('code').value = code; $('room').showModal(); }
+  if (okCode(code)) { $('code').value = code; $('room').showModal(); }
 }
 
 function hud() {
@@ -106,7 +109,7 @@ function hud() {
 }
 function earn(n, why) { me.coins += n; toast(`+${n.toLocaleString()} 🪙 ${why}`); music.sfx('coin'); hud(); save(); }
 function checkMissions() {
-  const s = { build: build(), shows: me.shows, friends: friendNear().length, zones: me.zones, owned: me.owned, paintWins: me.paintWins };
+  const s = { build: build(), shows: me.shows, friends: friendNear().length, zones: me.zones, owned: me.owned, paintWins: me.paintWins, huntWins: me.huntWins };
   for (const m of X.MISSIONS) if (!me.done.includes(m.id) && m.ok(s)) { me.done.push(m.id); earn(m.reward, `ภารกิจสำเร็จ: ${m.name}`); }
 }
 
@@ -198,7 +201,8 @@ view.addEventListener('wheel', e => { e.preventDefault(); orbit.zoom = THREE.Mat
 view.oncontextmenu = e => e.preventDefault();
 
 const CODE = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
-const typing = () => paint.active || /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || document.querySelector('dialog[open]');
+const inGame = () => paint.active || hunt.active;
+const typing = () => layout.on || inGame() || /INPUT|TEXTAREA/.test(document.activeElement?.tagName) || document.querySelector('dialog[open]');
 addEventListener('keydown', e => {
   if (!me || typing()) return;
   if (show) { const l = { KeyJ: 0, KeyK: 1, KeyL: 2, Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]; if (l !== undefined && !e.repeat) hitLane(l); return; }
@@ -228,6 +232,7 @@ $('fullbtn').onclick = async () => {
   } catch { toast('เครื่องนี้เปิดเต็มจอไม่ได้'); return; }
   if (coarse) try { await screen.orientation.lock('landscape'); } catch { /* บางเครื่องล็อกแนวจอไม่ได้ ไม่เป็นไร */ }
 };
+const layout = new Layout({ ui: $, coarse, before() { if (editing) setEditing(false); showMixer(false); speed = 0; for (const k in keys) keys[k] = false; } });
 $('rotateskip').onclick = () => $('rotate').classList.add('skip');
 
 // ---------- โชว์ตามจังหวะ ----------
@@ -290,21 +295,34 @@ $('showbtn').onclick = () => { const z = zoneHere(); if (z) startShow(z); };
 
 // ---------- มินิเกมสาดสีสงกรานต์ ----------
 const paint = new PaintGame({ renderer, ui: $, send: m => net.send(m), myId: () => net.peer?.id ?? 'solo', sfx: k => music.sfx(k), done: paintDone });
-let weapon = 'gun', level = 'easy', openMatch = null;
+const hunt = new HuntGame({ renderer, ui: $, send: m => net.send(m), myId: () => net.peer?.id ?? 'solo', sfx: (k, v) => music.sfx(k, v), done: huntDone });
+let weapon = 'gun', level = 'easy', vs = false, game = 'paint', role = 'any', openMatch = null;
+const GAMES = { paint: ['🎨', 'สาดสีสงกรานต์', 'ทาสีพื้นให้เยอะกว่าอีกทีม'], hunt: ['🎭', 'แปลงร่างซ่อนแอบ', 'ปลอมตัวเป็นของในงานวัด'] };
+const ROLES = { hide: ['🙈', 'อยากซ่อน', 'แปลงร่างแล้วอยู่ให้รอด'], seek: ['🔎', 'อยากหา', 'จับให้ครบก่อนหมดเวลา'], any: ['🎲', 'อะไรก็ได้', 'ให้เกมสุ่มให้'] };
+// การแข่งที่เพื่อนเปิดไว้และเป็นเกมเดียวกับที่เลือก
+const matchFriend = () => (openMatch?.g === game ? friends.get(openMatch.id) : null);
 function drawMini() {
   $('weapons').replaceChildren(...Object.entries(WEAPONS).map(([k, w]) => card(w.icon, w.name, [w.tip], weapon === k, false, () => { weapon = k; drawMini(); })));
   $('levels').replaceChildren(...Object.entries(LEVELS).map(([k, l]) => pressBtn(l.name, level === k, () => { level = k; drawMini(); })));
-  const f = friends.get(openMatch); $('paintgo').textContent = f ? `เข้าสนามของ ${f.name}` : 'เริ่มสาดสี!'; $('levelrow').hidden = !!f;
+  $('gamepick').replaceChildren(...Object.entries(GAMES).map(([k, [i, n, s]]) => card(i, n, [s], game === k, false, () => { game = k; drawMini(); })));
+  $('roles').replaceChildren(...Object.entries(ROLES).map(([k, [i, n, s]]) => card(i, n, [s], role === k, false, () => { role = k; drawMini(); })));
+  $('teams').replaceChildren(pressBtn('🤝 ทีมเดียวกัน สู้บอท', !vs, () => { vs = false; drawMini(); }), pressBtn('⚔️ แบ่งทีมแข่งกันเอง', vs, () => { vs = true; drawMini(); }));
+  $('paintopts').hidden = game !== 'paint'; $('huntopts').hidden = game !== 'hunt';
+  const f = matchFriend(); $('paintgo').textContent = f ? `เข้าไปเล่นกับ ${f.name}` : game === 'paint' ? 'เริ่มสาดสี!' : 'เริ่มซ่อนแอบ!';
+  $('teamrow').hidden = !!f || !net.online || game !== 'paint'; $('levelrow').hidden = !!f || (game === 'paint' && vs && net.online);
+  $('levellbl').textContent = game === 'paint' ? 'ความเก่งของอีกทีม (ยิ่งเก่งยิ่งได้เหรียญเยอะ)' : 'ความเก่งของบอท';
 }
-function openMini() { if (!me || show || paint.active) return; if (editing) setEditing(false); drawMini(); $('mini').showModal(); }
-$('minibtn').onclick = $('joinpaint').onclick = openMini;
-const setMatch = id => { openMatch = id; const f = friends.get(id); $('joinpaint').hidden = !f || paint.active; if (f) $('joinpaint').textContent = `🎨 ${f.name} ชวนสาดสี! กดเข้าร่วม`; if ($('mini').open) drawMini(); };
+function openMini() { if (!me || show || inGame()) return; if (editing) setEditing(false); drawMini(); $('mini').showModal(); }
+$('minibtn').onclick = openMini;
+$('joinpaint').onclick = () => { if (openMatch) game = openMatch.g; openMini(); };
+const setMatch = (id, g = 'paint') => { const f = friends.get(id); openMatch = f ? { id, g } : null; $('joinpaint').hidden = !f || inGame(); if (f) $('joinpaint').textContent = `${GAMES[g][0]} ${f.name} ชวนเล่น${GAMES[g][1]}! กดเข้าร่วม`; if ($('mini').open) drawMini(); };
+const endMatch = (id, g) => { if (openMatch?.id === id && openMatch.g === g) setMatch(null); };
 $('paintgo').onclick = () => {
   $('mini').close(); speed = 0; for (const k in keys) keys[k] = false; showMixer(false);
   if (!music.playing) setMusic({ kind: 'syn', i: 2 });
-  const who = { weapon, level, name: `${me.avatar} ${me.name}` };
-  if (friends.has(openMatch)) { paint.join(openMatch, who); setTimeout(() => { if (!paint.active && paint.wait) { paint.wait = null; toast('สนามนี้เต็มหรือจบไปแล้ว'); setMatch(null); } }, 4000); }
-  else paint.start(who);
+  const who = { weapon, level, role, vs: vs && net.online, name: `${me.avatar} ${me.name}` }, G = game === 'paint' ? paint : hunt;
+  if (matchFriend()) { G.join(openMatch.id, who); setTimeout(() => { if (!G.active && G.wait) { G.wait = null; toast('สนามนี้เต็มหรือจบไปแล้ว'); setMatch(null); } }, 4000); }
+  else G.start(who);
   $('joinpaint').hidden = true;
 };
 function paintDone(r) {
@@ -314,9 +332,21 @@ function paintDone(r) {
   $('restext').textContent = `ทีมเรา ${r.mine.toFixed(1)}% · อีกทีม ${r.other.toFixed(1)}% · สาดโดน ${r.splats} ครั้ง`; $('rescoin').textContent = `+${q.coins.toLocaleString()} 🪙`;
   $('paintresult').hidden = false; music.sfx(q.win ? 'win' : 'coin'); me.coins += q.coins; hud(); save(); checkMissions();
 }
-const leavePaint = () => { paint.quit(); $('paintresult').hidden = true; setMatch(openMatch); };
+const reMatch = () => setMatch(openMatch?.id, openMatch?.g);
+const leavePaint = () => { paint.quit(); $('paintresult').hidden = true; reMatch(); };
+function huntDone(r) {
+  const q = X.huntReward(r); if (q.win) me.huntWins++;
+  $('huntresult').hidden = false;
+  $('hunttitle').textContent = r.frac < 0.9 && !(r.role === 'seek' && !r.left) ? '👋 สนามปิดก่อนหมดเวลา' : r.role === 'hide' ? (r.survived ? '🏆 รอดแล้ว ซ่อนเก่งมาก!' : '🙈 โดนจับได้ แต่ช่วยเพื่อนหาต่อ!') : r.left ? `💨 หนีรอดไป ${r.left} คน` : '🏆 จับได้ครบทุกคน!';
+  $('hunttext').textContent = [r.role === 'hide' ? `ซ่อนอยู่ได้ ${Math.round(r.lived)} วินาที` : '', r.catches || r.role === 'seek' ? `จับได้ ${r.catches} คน` : '', r.taunts ? `แหย่คนหา ${r.taunts} ครั้ง` : ''].filter(Boolean).join(' · ');
+  $('huntcoin').textContent = `+${q.coins.toLocaleString()} 🪙`; music.sfx(q.win ? 'win' : 'coin'); me.coins += q.coins; hud(); save(); checkMissions();
+}
+const leaveHunt = () => { hunt.quit(); $('huntresult').hidden = true; reMatch(); };
+$('huntback').onclick = leaveHunt;
+$('huntagain').onclick = () => { leaveHunt(); game = 'hunt'; openMini(); };
+$('huntquit').onclick = () => { if (hunt.over || confirm('ออกตอนนี้จะไม่ได้เหรียญรอบนี้ ออกเลยไหม')) leaveHunt(); };
 $('paintback').onclick = leavePaint;
-$('paintagain').onclick = () => { leavePaint(); openMini(); };
+$('paintagain').onclick = () => { leavePaint(); game = 'paint'; openMini(); };
 $('paintquit').onclick = () => { if (paint.over || confirm('ออกตอนนี้จะไม่ได้เหรียญรอบนี้ ออกเลยไหม')) leavePaint(); };
 
 // ---------- เพลง: ทั้งห้องฟังเพลงเดียวกัน ----------
@@ -388,9 +418,10 @@ const net = new Net({
     if (!friends.has(id)) friends.set(id, { name: 'เพื่อน', av: '🙂', to: null });
     net.send({ t: 'hi', ...hello() }); if (net.isHost) net.send({ t: 'music', ...music.snapshot() });
     if (paint.active && paint.host && !paint.over) net.send({ t: 'po' });
+    if (hunt.active && hunt.host && !hunt.over) net.send({ t: 'ho' });
     drawRoom();
   },
-  leave(id) { const f = friends.get(id); if (!f) return; f.truck?.dispose(); friends.delete(id); paint.left(id); if (openMatch === id) setMatch(null); toast(`${f.name} ออกจากห้องแล้ว`); if (dj === id) dj = 'me'; drawRoom(); },
+  leave(id) { const f = friends.get(id); if (!f) return; f.truck?.dispose(); friends.delete(id); paint.left(id); hunt.left(id); if (openMatch?.id === id) setMatch(null); toast(`${f.name} ออกจากห้องแล้ว`); if (dj === id) dj = 'me'; drawRoom(); },
   closed(why) { clearFriends(); toast(why, 5000); drawRoom(); },
   message(id, m) {
     let f = friends.get(id); if (!f) friends.set(id, (f = { name: 'เพื่อน', av: '🙂', to: null }));
@@ -409,16 +440,17 @@ const net = new Net({
       else if (m.kind === 'off') setMusic({ kind: 'off' }, id);
     } else if (m.t === 'bpm') { if (music.kind === 'yt' && goodSync(m)) { music.sync(m.bpm, m.a); drawMixer(); } }
     else if (m.t === 'drop') music.drop();
-    else if (m.t === 'po') { setMatch(id); music.sfx('coin'); }
-    else if (['pj', 'ps', 'pr', 'pa', 'ph', 'pe', 'px', 'pq'].includes(m.t)) { paint.message(id, m); if ((m.t === 'pe' || m.t === 'px') && id === openMatch) setMatch(null); }
+    else if (m.t === 'po' || m.t === 'ho') { setMatch(id, m.t === 'po' ? 'paint' : 'hunt'); music.sfx('coin'); }
+    else if (['hj', 'hs', 'hr', 'ha', 'hc', 'hf', 'ht', 'he', 'hx', 'hq'].includes(m.t)) { hunt.message(id, m); if (m.t === 'he' || m.t === 'hx') endMatch(id, 'hunt'); }
+    else if (['pj', 'ps', 'pr', 'pa', 'ph', 'pe', 'px', 'pq'].includes(m.t)) { paint.message(id, m); if (m.t === 'pe' || m.t === 'px') endMatch(id, 'paint'); }
     else if (m.t === 'horn') music.sfx('horn');
     else if (m.t === 'show') { const z = X.ZONES.find(q => q.id === m.z); if (z) toast(`${f.av} ${f.name} กำลังโชว์ที่${z.name}`); }
   },
 });
-function clearFriends() { for (const id of friends.keys()) paint.left(id); setMatch(null); for (const f of friends.values()) f.truck?.dispose(); friends.clear(); dj = 'me'; }
+function clearFriends() { for (const id of friends.keys()) { paint.left(id); hunt.left(id); } setMatch(null); for (const f of friends.values()) f.truck?.dispose(); friends.clear(); dj = 'me'; }
 function drawRoom() {
   $('roomoff').hidden = net.online; $('roomon').hidden = !net.online; $('roomcode').textContent = net.code || '';
-  $('roomlbl').textContent = net.online ? `ห้อง ${net.code} (${friends.size + 1}/3)` : 'เล่นกับเพื่อน';
+  $('roomlbl').textContent = net.online ? `ห้อง ${net.code} (${friends.size + 1}/${CONFIG.MAX_PLAYERS})` : 'เล่นกับเพื่อน';
   if (me) $('players').replaceChildren(el('li', { textContent: `${me.avatar} ${me.name} (ฉัน)${net.mic ? ' 🎙️' : ''}` }), ...[...friends.values()].map(f => el('li', { textContent: `${f.av} ${f.name}${f.mic ? ' 🎙️' : ''}` })));
 }
 let busy = false;
@@ -428,10 +460,17 @@ async function connect(fn, wait) {
   try { await fn(); $('roommsg').textContent = ''; } catch (e) { clearFriends(); $('roommsg').textContent = e.message; }
   busy = false; $('hostbtn').disabled = false; drawRoom();
 }
-$('hostbtn').onclick = () => connect(() => net.host(), 'กำลังสร้างห้อง...');
+// จำรหัสที่ตั้งไว้ วันต่อไปจะได้ใช้รหัสเดิม
+const ROOM_KEY = 'rodhae:room'; try { $('hostcode').value = cleanCode(localStorage.getItem(ROOM_KEY)); } catch { /* ไม่เป็นไร */ }
+$('hostform').onsubmit = e => {
+  e.preventDefault(); const raw = $('hostcode').value.trim(), bad = raw && X.checkCode(raw);
+  if (bad) { $('roommsg').textContent = bad; return; }
+  const c = cleanCode(raw); $('hostcode').value = c; try { localStorage.setItem(ROOM_KEY, c); } catch { /* ไม่เป็นไร */ }
+  connect(() => net.host(c || undefined), 'กำลังสร้างห้อง...');
+};
 $('joinform').onsubmit = e => {
   e.preventDefault(); const c = cleanCode($('code').value);
-  if (c.length !== 6) { $('roommsg').textContent = 'รหัสห้องต้องมี 6 ตัว'; return; }
+  if (!okCode(c)) { $('roommsg').textContent = 'รหัสห้องต้องมี 6-10 ตัว'; return; }
   connect(() => net.join(c), 'กำลังเข้าห้อง...');
 };
 $('leavebtn').onclick = () => { net.leave(); clearFriends(); drawRoom(); };
@@ -446,7 +485,9 @@ $('micbtn').onclick = async () => {
   if (net.mic && !net.online) toast('เปิดไมค์แล้ว เพื่อนจะได้ยินเมื่ออยู่ห้องเดียวกัน');
   drawRoom();
 };
-setInterval(() => { if (me && net.online) { const g = truck.group; net.send({ t: 'pos', p: [g.position.x, g.position.z, g.rotation.y, speed].map(n => +n.toFixed(3)), mic: !!net.mic }); } }, 90);
+// ระหว่างเล่นมินิเกม รถจอดอยู่ ส่งตำแหน่งนาน ๆ ครั้งพอ
+let posN = 0;
+setInterval(() => { if (me && net.online && (!inGame() || posN++ % 12 === 0)) { const g = truck.group; net.send({ t: 'pos', p: [g.position.x, g.position.z, g.rotation.y, speed].map(n => +n.toFixed(3)), mic: !!net.mic }); } }, 90);
 addEventListener('pagehide', () => { save(); net.leave(); });
 
 // ---------- เก็บเวลา ----------
@@ -474,6 +515,7 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime, pulse = music.pulse(), beat = music.beat();
   updateGlow(pulse, t, music.playing, world.night);
   if (paint.active) { music.setLevel(1); paint.frame(dt, t); return; }
+  if (hunt.active) { music.setLevel(0.45); hunt.frame(dt, t); return; }
   if (!me) {
     demo.update(dt, 0, Math.exp(-((t * 2) % 1) * 4), t);
     const a = t * 0.18 + 0.7; cam.position.set(Math.sin(a) * 17, 6, Math.cos(a) * 17); cam.lookAt(0, 3, 0);
@@ -509,4 +551,4 @@ renderer.setAnimationLoop(frame);
 loginScreen();
 // ฟอนต์โหลดเสร็จแล้ววาดป้ายใหม่ให้ใช้ฟอนต์เกม
 document.fonts?.load('700 40px Mitr', 'รถแห่').then(() => { if (!me) demo.setBuild(demo.build); }).catch(() => {});
-if (location.hostname === 'localhost') window.__game = { get me() { return me; }, get truck() { return truck; }, get show() { return show; }, music, net, friends, orbit, renderer, world, hitLane, hud, frame, cam, paint };
+if (location.hostname === 'localhost') window.__game = { get me() { return me; }, get truck() { return truck; }, get show() { return show; }, music, net, friends, orbit, renderer, world, hitLane, hud, frame, cam, paint, hunt, layout };

@@ -43,6 +43,7 @@ export class Turf {
 // ---------- ตัวละคร ----------
 const SKIN = '#e3a877', W = '#ffffff';
 let geos;
+export const kidParts = parts;
 function parts() {
   return (geos ??= {
     body: merge([G(cyl(0.24, 0.3, 0.62, 12), W, 0, 0.95), G(sph(0.29, 14).scale(1, 0.62, 1), W, 0, 1.67, -0.01), G(box(0.36, 0.05, 0.26), W, 0, 1.62, 0.3), G(cyl(0.17, 0.17, 0.5, 12), W, 0, 1.0, -0.34)]),
@@ -113,9 +114,10 @@ export class PaintGame {
   }
 
   // ---------- เริ่ม / จบ ----------
-  start({ weapon, level, name }) {
+  // vs = แบ่งทีมแข่งกันเอง เพื่อนที่เข้ามาจะสลับไปทีมที่คนน้อยกว่า
+  start({ weapon, level, name, vs = false }) {
     this.build(PAIRS[Math.floor(Math.random() * PAIRS.length)]);
-    this.host = true; this.hostId = this.env.myId(); this.level = LEVELS[level] ? level : 'easy'; this.time = MATCH_SEC; this.ready = 3.2;
+    this.host = true; this.hostId = this.env.myId(); this.vs = vs; this.level = vs ? 'normal' : LEVELS[level] ? level : 'easy'; this.time = MATCH_SEC; this.ready = 3.2;
     this.actors.forEach((a, i) => { a.setWeapon(['gun', 'roller', 'bucket'][(i + 1) % 3]); a.setName(BOTS[i], false); });
     this.take(0, 'me', weapon, name); this.enter(0); this.env.send({ t: 'po' });
   }
@@ -123,12 +125,16 @@ export class PaintGame {
   take(i, owner, weapon, name) { const a = this.actors[i]; a.owner = owner; a.setWeapon(weapon); a.setName(name, true); }
   enter(i) {
     this.me = this.actors[i]; this.me.owner = 'me'; this.active = true; this.splats = 0; this.yaw = this.me.yaw; this.keys = {}; this.joy = [0, 0]; this.lastHit = {}; this.sendT = 0; this.texT = 0; this.net = 0; this.over = false; this.elapsed = 0; this.firing = this.ducking = false;
-    this.env.ui('paintui').hidden = false; this.env.ui('barA').style.background = this.pair[0]; this.env.ui('barB').style.background = this.pair[1]; this.hud();
+    this.env.ui('paintui').hidden = false; this.env.ui('barA').style.background = this.pair[this.me.team]; this.env.ui('barB').style.background = this.pair[1 - this.me.team]; this.hud();
   }
   finish(p, frac = 1) {
-    if (this.over) return; this.over = true; if (document.pointerLockElement) document.exitPointerLock();
+    if (this.over) return; this.over = true; this.env.ui('paintmsg').textContent = ''; if (document.pointerLockElement) document.exitPointerLock();
     const pct = p ?? this.turf.pct(), humans = this.actors.filter(a => a.owner && a.owner !== 'me').length;
     this.env.done({ mine: pct[this.me.team], other: pct[1 - this.me.team], splats: this.splats, friends: humans, level: this.level, frac, colors: [this.pair[this.me.team], this.pair[1 - this.me.team]] });
+  }
+  freeSlot() {
+    const free = t => this.actors.find(a => a.team === t && !a.owner)?.i, n = t => this.actors.filter(a => a.team === t && a.owner).length;
+    return this.vs && n(1) < n(0) ? free(1) ?? free(0) : free(0) ?? free(1);
   }
   // ออกกลางเกม: เจ้าของสนามออก สนามปิดทั้งหมด
   quit() { if (!this.active) return; if (!this.over) this.env.send(this.host ? { t: 'px' } : { t: 'pq' }); this.dispose(); }
@@ -144,17 +150,17 @@ export class PaintGame {
   message(from, m) {
     if (this.wait && m.t === 'ps' && from === this.wait.hostId && m.to === this.env.myId()) {
       if (!Array.isArray(m.r) || m.r.length !== 6 || !m.r.every(Array.isArray) || !fin(m.T)) return;
-      const i = m.r.findIndex(r => r[0] === this.env.myId()); if (i < 0 || i > 2) return;
-      this.build(PAIRS[m.p] ?? PAIRS[0]); this.host = false; this.hostId = from; this.level = LEVELS[m.l] ? m.l : 'easy'; this.time = clamp(m.T, 0, MATCH_SEC); this.ready = 0; this.wait = null;
+      const i = m.r.findIndex(r => r[0] === this.env.myId()); if (i < 0) return;
+      this.build(PAIRS[m.p] ?? PAIRS[0]); this.host = false; this.hostId = from; this.vs = !!m.v; this.level = LEVELS[m.l] ? m.l : 'easy'; this.time = clamp(m.T, 0, MATCH_SEC); this.ready = 0; this.wait = null;
       this.applyRoster(m.r); if (this.turf.load(m.g)) this.redraw(); this.enter(i); return;
     }
     if (!this.active || this.over) return;
     if (this.host) {
       if (m.t === 'pj' && m.to === this.env.myId()) {
-        let i = this.actors.findIndex(a => a.owner === from); if (i < 0) i = [1, 2].find(k => !this.actors[k].owner);
+        let i = this.actors.findIndex(a => a.owner === from); if (i < 0) i = this.freeSlot();
         if (i === undefined) return;
         this.take(i, from, m.w, cleanText(m.n, 18) || 'เพื่อน'); this.actors[i].reset();
-        this.env.send({ t: 'ps', to: from, r: this.roster(), T: this.time, l: this.level, p: PAIRS.indexOf(this.pair), g: this.turf.dump() }); this.env.send({ t: 'pr', r: this.roster() }); return;
+        this.env.send({ t: 'ps', to: from, r: this.roster(), T: this.time, l: this.level, v: this.vs, p: PAIRS.indexOf(this.pair), g: this.turf.dump() }); this.env.send({ t: 'pr', r: this.roster() }); return;
       }
       if (m.t === 'pq') return this.left(from);
     } else if (from === this.hostId) {
@@ -205,7 +211,7 @@ export class PaintGame {
   shoot(a, dt, real) {
     const w = WEAPONS[a.weapon]; a.cd -= dt; if (!a.fire || a.swim || a.dead || a.cd > 0) return;
     if (real && a.ink < w.ink) { if (a === this.me && !this.dry) { this.dry = true; this.say('สีหมด! แปลงเป็นเป็ดบนสีทีมเราเพื่อเติม'); } return; }
-    const bot = !a.owner, k = bot && a.team === 1 ? LEVELS[this.level].k : bot ? 0.7 : 1;
+    const bot = !a.owner, k = bot && a.team === 1 && !this.vs ? LEVELS[this.level].k : bot ? 0.7 : 1;
     a.cd = w.cd / k; if (real && !bot) a.ink -= w.ink; if (a === this.me) { this.dry = false; this.env.sfx('squirt'); }
     const sx = Math.sin(a.yaw), cz = Math.cos(a.yaw), foes = this.actors.filter(q => q.team !== a.team);
     if (a.weapon === 'roller') {
@@ -239,7 +245,7 @@ export class PaintGame {
   // ---------- เดิน ----------
   walk(a, mx, mz, dt) {
     const f = this.turf.at(a.x, a.z), own = f === a.team + 1, foe = f === 2 - a.team, len = Math.hypot(mx, mz);
-    a.onOwn = own; let v = a.swim ? (own ? 10 : 3) : foe ? 3 : a.fire ? 4.6 : 6; if (!a.owner && a.team === 1) v *= 0.8 + LEVELS[this.level].k * 0.2;
+    a.onOwn = own; let v = a.swim ? (own ? 10 : 3) : foe ? 3 : a.fire ? 4.6 : 6; if (!a.owner && a.team === 1 && !this.vs) v *= 0.8 + LEVELS[this.level].k * 0.2;
     a.moving = len > 0.1; if (a.moving) { a.x += mx / Math.max(1, len) * v * dt; a.z += mz / Math.max(1, len) * v * dt; }
     for (const [bx, bz, w, d] of BOXES) {
       const px = w / 2 + 0.42 - Math.abs(a.x - bx), pz = d / 2 + 0.42 - Math.abs(a.z - bz);
@@ -305,7 +311,7 @@ export class PaintGame {
     const n = v => +v.toFixed(2), a = this.actors.filter(q => this.owns(q)).map(q => [q.i, n(q.x), n(q.z), n(q.yaw), (q.swim ? 1 : 0) | (q.fire ? 2 : 0) | (q.dead > 0 ? 4 : 0) | (q.inv > 0 ? 8 : 0)]);
     this.env.send({ t: 'pa', a, s: this.outbox, ...(this.host ? { T: n(this.time) } : {}) }); this.outbox = [];
   }
-  hud() { const [a, b] = this.turf.pct(), u = this.env.ui; u('pctA').textContent = Math.round(a) + '%'; u('pctB').textContent = Math.round(b) + '%'; u('barA').style.width = a + '%'; u('barB').style.width = b + '%'; }
+  hud() { const p = this.turf.pct(), a = p[this.me.team], b = p[1 - this.me.team], u = this.env.ui; u('pctA').textContent = Math.round(a) + '%'; u('pctB').textContent = Math.round(b) + '%'; u('barA').style.width = a + '%'; u('barB').style.width = b + '%'; }
   hudFast() { const u = this.env.ui, s = Math.max(0, Math.ceil(this.time)), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (u('painttime').textContent !== t) u('painttime').textContent = t; u('inkfill').style.height = this.me.ink + '%'; u('inkfill').style.background = this.pair[this.me.team]; u('hurt').style.opacity = this.me.dead ? 0.55 : (1 - this.me.hp / 100) * 0.6; u('hurt').style.boxShadow = `inset 0 0 120px 50px ${this.pair[1 - this.me.team]}`; }
 
   // ---------- ปุ่มควบคุม ----------

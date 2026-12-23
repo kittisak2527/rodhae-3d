@@ -124,12 +124,12 @@ export class Music {
     o.connect(l).connect(g).connect(out); o.start(t); o.stop(t + len + 0.02);
   }
   // เสียงเอฟเฟกต์
-  sfx(kind) {
+  sfx(kind, vol = 1) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, n = { coin: [76, 81, 88], place: [60, 67], sell: [67, 60], good: [84], no: [45, 43], horn: [65, 69, 72], win: [72, 76, 79, 84, 88] }[kind];
+    const t = this.ctx.currentTime, n = { coin: [76, 81, 88], place: [60, 67], sell: [67, 60], good: [84], no: [45, 43], horn: [65, 69, 72], win: [72, 76, 79, 84, 88], pop: [72, 79], taunt: [91, 86, 91, 96] }[kind];
     if (kind === 'squirt') { if (t - (this.sq || 0) > 0.09) { this.sq = t; this.hit(t, 0.06, 1500, 0.1, this.fx); } return; }
     if (kind === 'horn') n.forEach(k => this.tone(t, hz(k), 0.6, 'sawtooth', 0.25, 2400, this.fx));
-    else n.forEach((k, i) => this.tone(t + i * 0.07, hz(k), 0.16, 'triangle', 0.4, 5000, this.fx));
+    else n.forEach((k, i) => this.tone(t + i * 0.07, hz(k), 0.16, 'triangle', 0.4 * vol, 5000, this.fx));
   }
 
   // เคาะจังหวะเอง ใช้กับเพลง YouTube เพราะเบราว์เซอร์อ่านเสียงจาก YouTube ไม่ได้

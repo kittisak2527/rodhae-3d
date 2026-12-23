@@ -8,9 +8,9 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔊</text></svg>">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/config.js":"./js/config.js?v=5","./js/rules.js":"./js/rules.js?v=5","./js/truck.js":"./js/truck.js?v=5","./js/world.js":"./js/world.js?v=5","./js/audio.js":"./js/audio.js?v=5","./js/net.js":"./js/net.js?v=5","./js/paint.js":"./js/paint.js?v=5"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/config.js":"./js/config.js?v=6","./js/rules.js":"./js/rules.js?v=6","./js/truck.js":"./js/truck.js?v=6","./js/world.js":"./js/world.js?v=6","./js/audio.js":"./js/audio.js?v=6","./js/net.js":"./js/net.js?v=6","./js/paint.js":"./js/paint.js?v=6","./js/hunt.js":"./js/hunt.js?v=6","./js/layout.js":"./js/layout.js?v=6"}}</script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -45,6 +45,7 @@
       <button id="mixbtn" aria-pressed="false">🎚️ <span>มิกเซอร์</span></button>
       <button data-open="room">👥 <span id="roomlbl">เล่นกับเพื่อน</span></button>
       <button id="micbtn" aria-pressed="false">🎙️ <span>ไมค์ปิด</span></button>
+      <button id="layoutbtn" aria-label="ย้ายและปรับขนาดปุ่ม">✥</button>
       <button id="fullbtn" aria-label="เต็มจอ" hidden>⛶</button>
       <button id="nightbtn" aria-label="สลับกลางวันกลางคืน">🌙</button>
     </nav>
@@ -98,17 +99,45 @@
     <div class="row"><button id="paintagain" class="big">เล่นอีกรอบ</button><button id="paintback">กลับไปที่รถแห่</button></div>
   </section>
 </div>
+<div id="huntui" hidden>
+  <div id="huntarea"></div>
+  <div id="blind" hidden><b id="blindnum"></b><p>ปิดตาอยู่! เพื่อน ๆ กำลังไปซ่อน</p></div>
+  <div id="hunthud"><span id="huntcount"></span><span id="huntphase"></span><b id="hunttime"></b></div>
+  <p id="huntmsg" role="status"></p>
+  <button id="huntquit">ออก</button>
+  <div id="hjoy"><i id="hnub"></i></div>
+  <div id="hunttouch"><button id="hunttaunt">🎵<small>แหย่ +15</small></button><button id="huntact"></button></div>
+  <p id="hunthint"></p>
+  <section id="huntresult" hidden>
+    <h2 id="hunttitle"></h2><p id="hunttext"></p><p id="huntcoin"></p>
+    <div class="row"><button id="huntagain" class="big">เล่นอีกรอบ</button><button id="huntback">กลับไปที่รถแห่</button></div>
+  </section>
+</div>
 <button id="joinpaint" class="big" hidden></button>
 
+<section id="layoutui" aria-label="จัดปุ่มบนจอ" hidden>
+  <div class="row"><button data-lay="drive">🚚 ตอนขับรถ</button><button data-lay="mini">🎮 มินิเกม</button><button id="layoutreset">↺ ค่าเดิม</button><button id="layoutdone" class="done">เสร็จ ✓</button></div>
+  <p>ลากปุ่มเพื่อย้าย แตะปุ่มแล้วเลื่อนแถบเพื่อปรับขนาด</p>
+  <label for="layoutsize" id="layoutname"></label><input id="layoutsize" type="range" min="60" max="180" step="5">
+  <button id="layoutshow"></button>
+</section>
 <div id="rotate">
   <div><b>📱↻</b><h2>หมุนจอเป็นแนวนอน</h2><p>เกมนี้เล่นสนุกและเห็นปุ่มครบเมื่อถือแนวนอน</p><button id="rotateskip">เล่นแนวตั้งต่อ</button></div>
 </div>
 
 <dialog id="mini">
-  <h2>🎨 สาดสีสงกรานต์</h2>
-  <p class="note">ทีมละ 3 คน 90 วินาที ใครทาสีพื้นได้มากกว่าชนะ แปลงเป็นเป็ดยางบนสีทีมเราจะเร็วขึ้นและเติมสีได้ เพื่อนในห้องมาอยู่ทีมเดียวกันได้</p>
-  <div id="weapons"></div>
-  <div id="levelrow"><label>ความเก่งของอีกทีม (ยิ่งเก่งยิ่งได้เหรียญเยอะ)</label><div id="levels"></div></div>
+  <h2>🎮 มินิเกมหาเหรียญ</h2>
+  <div id="gamepick" class="cards"></div>
+  <div id="paintopts">
+    <p class="note">ทีมละ 3 คน 90 วินาที ใครทาสีพื้นได้มากกว่าชนะ แปลงเป็นเป็ดยางบนสีทีมเราจะเร็วขึ้นและเติมสีได้</p>
+    <div id="weapons" class="cards"></div>
+    <div id="teamrow"><label>เล่นกับเพื่อนในห้องแบบไหน</label><div id="teams" class="picks"></div></div>
+  </div>
+  <div id="huntopts">
+    <p class="note">ซ่อน 4 คน หา 2 คน มีเวลาซ่อน 15 วินาที แล้วต้องรอดให้ครบ 100 วินาที โดนจับแล้วเปลี่ยนมาช่วยหา ที่ว่างมีบอทเล่นแทน</p>
+    <div id="roles" class="cards"></div>
+  </div>
+  <div id="levelrow"><label id="levellbl"></label><div id="levels" class="picks"></div></div>
   <div class="row"><button id="paintgo" class="big"></button><form method="dialog"><button>ไว้ก่อน</button></form></div>
 </dialog>
 
@@ -128,8 +157,8 @@
 <dialog id="room">
   <h2>เล่นกับเพื่อน</h2>
   <div id="roomoff">
-    <button id="hostbtn" class="big">สร้างห้องใหม่</button>
-    <form id="joinform"><label for="code">หรือใส่รหัสห้องของเพื่อน</label><div class="row"><input id="code" maxlength="6" autocomplete="off" placeholder="รหัส 6 ตัว"><button>เข้าห้อง</button></div></form>
+    <form id="hostform"><label for="hostcode">ตั้งรหัสห้องเอง (เว้นว่างไว้ เกมจะสุ่มให้)</label><div class="row"><input id="hostcode" maxlength="14" autocomplete="off" autocapitalize="characters" placeholder="อังกฤษหรือตัวเลข 6-10 ตัว"><button id="hostbtn" class="big">สร้างห้อง</button></div></form>
+    <form id="joinform"><label for="code">หรือใส่รหัสห้องของเพื่อน</label><div class="row"><input id="code" maxlength="14" autocomplete="off" autocapitalize="characters" placeholder="รหัสห้อง"><button>เข้าห้อง</button></div></form>
   </div>
   <div id="roomon" hidden>
     <p>รหัสห้อง</p><output id="roomcode"></output>
@@ -138,11 +167,11 @@
     <button id="leavebtn">ออกจากห้อง</button>
   </div>
   <p id="roommsg" role="status"></p>
-  <p class="note">เล่นได้ไม่เกิน 3 คน ให้รหัสห้องเฉพาะคนที่รู้จักเท่านั้น</p>
+  <p class="note">เล่นได้ไม่เกิน 6 คน คนสร้างห้องควรใช้เครื่องที่แรงและเน็ตดีที่สุด ให้รหัสห้องเฉพาะคนที่รู้จักเท่านั้น</p>
   <form method="dialog"><button>ปิด</button></form>
 </dialog>
 
 <div id="toasts" role="status" aria-live="polite"></div>
-<script type="module" src="js/main.js?v=5"></script>
+<script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>
