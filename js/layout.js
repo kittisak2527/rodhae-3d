@@ -2,10 +2,10 @@
 const KEY = 'rodhae:layout', MIN = 0.6, MAX = 1.8;
 // ปุ่มที่ทำหน้าที่เดียวกันในสองมินิเกมใช้ตำแหน่งร่วมกัน
 const ITEMS = {
-  left: ['[data-k=left]'], right: ['[data-k=right]'], down: ['[data-k=down]'], up: ['[data-k=up]'], horn: ['#hornbtn'], edit: ['#editbtn'],
+  left: ['[data-k=left]'], right: ['[data-k=right]'], down: ['[data-k=down]'], up: ['[data-k=up]'], horn: ['#hornbtn'], edit: ['#editbtn'], foot: ['#footbtn'],
   joy: ['#joy', '#hjoy'], main: ['#firebtn', '#huntact'], second: ['#duckbtn', '#hunttaunt'],
 };
-const NAMES = { left: 'เลี้ยวซ้าย', right: 'เลี้ยวขวา', down: 'ถอยหลัง', up: 'เดินหน้า', horn: 'แตร', edit: 'แต่งรถ', joy: 'จอยเดิน', main: 'ปุ่มหลัก (สาดสี / จับ / แปลงร่าง)', second: 'ปุ่มรอง (เป็ด / แหย่)' };
+const NAMES = { left: 'เลี้ยวซ้าย', right: 'เลี้ยวขวา', down: 'ถอยหลัง', up: 'เดินหน้า', horn: 'แตร', edit: 'แต่งรถ', foot: 'ลงเดิน / ขึ้นรถ', joy: 'จอยเดิน', main: 'ปุ่มหลัก (สาดสี / จับ / แปลงร่าง)', second: 'ปุ่มรอง (เป็ด / แหย่)' };
 const num = (v, a, b, d) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d);
 export function sanitizeLayout(j) {
   const out = { show: !!j?.show, l: {}, p: {} };

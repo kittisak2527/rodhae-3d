@@ -8,9 +8,9 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔊</text></svg>">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/config.js":"./js/config.js?v=6","./js/rules.js":"./js/rules.js?v=6","./js/truck.js":"./js/truck.js?v=6","./js/world.js":"./js/world.js?v=6","./js/audio.js":"./js/audio.js?v=6","./js/net.js":"./js/net.js?v=6","./js/paint.js":"./js/paint.js?v=6","./js/hunt.js":"./js/hunt.js?v=6","./js/layout.js":"./js/layout.js?v=6"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/config.js":"./js/config.js?v=7","./js/rules.js":"./js/rules.js?v=7","./js/truck.js":"./js/truck.js?v=7","./js/world.js":"./js/world.js?v=7","./js/audio.js":"./js/audio.js?v=7","./js/net.js":"./js/net.js?v=7","./js/paint.js":"./js/paint.js?v=7","./js/hunt.js":"./js/hunt.js?v=7","./js/layout.js":"./js/layout.js?v=7","./js/loot.js":"./js/loot.js?v=7","./js/social.js":"./js/social.js?v=7","./js/cabin.js":"./js/cabin.js?v=7"}}</script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -27,6 +27,7 @@
       <button class="big">สร้างตัวละคร</button>
     </form>
     <button id="fbbtn" class="fb" hidden>เข้าด้วย Facebook</button>
+    <button id="loginload" class="link">📂 นำเซฟจากไฟล์กลับมา</button>
     <p id="loginmsg" role="status"></p>
   </div>
 </section>
@@ -39,15 +40,15 @@
     <div class="chip opt">✨ <b id="showpt">0</b></div>
     <div class="chip opt">⏱️ <b id="time">0:00</b></div>
     <nav>
+      <button id="bagbtn">🎒 <span>กระเป๋า</span></button>
       <button data-open="missions">🎯 <span>ภารกิจ</span></button>
       <button id="minibtn">🎮 <span>มินิเกม</span></button>
       <button data-open="music">🎵 <span>เพลง</span></button>
       <button id="mixbtn" aria-pressed="false">🎚️ <span>มิกเซอร์</span></button>
       <button data-open="room">👥 <span id="roomlbl">เล่นกับเพื่อน</span></button>
       <button id="micbtn" aria-pressed="false">🎙️ <span>ไมค์ปิด</span></button>
-      <button id="layoutbtn" aria-label="ย้ายและปรับขนาดปุ่ม">✥</button>
+      <button data-open="more" aria-label="ตั้งค่าและสำรองเซฟ">⚙️</button>
       <button id="fullbtn" aria-label="เต็มจอ" hidden>⛶</button>
-      <button id="nightbtn" aria-label="สลับกลางวันกลางคืน">🌙</button>
     </nav>
   </header>
 
@@ -60,23 +61,32 @@
     <button id="slambtn">💥 กระแทกเบส</button>
     <p id="mixmsg" role="status"></p>
   </section>
-  <button id="showbtn" class="big" hidden></button>
+  <div id="acts"><div id="nearacts"></div><button id="showbtn" class="big" hidden></button></div>
+  <button id="footbtn">🚶 ลงเดิน</button>
   <button id="editbtn" class="big">🔧 แต่งรถ</button>
 
   <div id="drive">
     <div class="pad"><button data-k="left" aria-label="เลี้ยวซ้าย">◀</button><button data-k="right" aria-label="เลี้ยวขวา">▶</button></div>
     <div class="pad"><button id="hornbtn" aria-label="บีบแตร">📯</button><button data-k="down" aria-label="ถอยหลัง">▼</button><button data-k="up" aria-label="เดินหน้า">▲</button></div>
   </div>
-  <p id="hint">ขับ: W A S D หรือปุ่มลูกศร · แตร: H · กระแทกเบส: B · ลากเมาส์หมุนกล้อง</p>
+  <p id="hint">ขับ/เดิน: W A S D หรือปุ่มลูกศร · ลงเดิน: F · ใช้ของใกล้ตัว: E · แตร: H · กระแทกเบส: B · ลากเมาส์หมุนกล้อง</p>
 
   <section id="editor" hidden>
     <div class="tabs" role="tablist">
-      <button data-tab="spk">🔊 ลำโพง</button><button data-tab="light">💡 ไฟ</button><button data-tab="deco">🌼 ตกแต่ง</button><button data-tab="paint">🎨 สีรถ</button><button data-tab="cars">🚚 เลือกรถ</button>
+      <button data-tab="spk">🔊 ลำโพง</button><button data-tab="light">💡 ไฟ</button><button data-tab="deco">🌼 ตกแต่ง</button><button data-tab="prem">✨ ของพิเศษ</button><button data-tab="paint">🎨 สีรถ</button><button data-tab="cars">🚚 เลือกรถ</button>
       <button id="editdone" class="done">เสร็จแล้ว ✓</button>
     </div>
     <div id="tools"></div>
     <div id="items"></div>
   </section>
+
+  <div id="cabinui" hidden>
+    <div id="cabintop"><b id="cabinname"></b><button id="trymix">🎚️ เปิดมิกเซอร์</button><button id="decobtn" class="big">🎨 แต่งภายใน</button></div>
+    <section id="decor" class="panel" hidden>
+      <div class="tabs" role="tablist"><button data-room="item">🛋️ ของแต่งห้อง</button><button data-room="color">🎨 สีห้อง</button><button data-room="mixer">🎚️ แต่งมิกเซอร์</button></div>
+      <div id="roomtools" class="tools"></div><div id="roomitems" class="items"></div>
+    </section>
+  </div>
 
   <section id="show" hidden>
     <div class="showtop"><b id="showname"></b><span id="showscore">0</span><span id="showleft"></span></div>
@@ -141,6 +151,40 @@
   <div class="row"><button id="paintgo" class="big"></button><form method="dialog"><button>ไว้ก่อน</button></form></div>
 </dialog>
 
+<div id="askbar" hidden><b id="asktext"></b><button id="askyes" class="big">รับ</button><button id="askno">ไม่เอา</button></div>
+<dialog id="bag" class="wide">
+  <h2>🎒 กระเป๋า</h2>
+  <div class="tabs" role="tablist"><button data-bag="mine">ของฉัน</button><button data-bag="craft">🔧 ประกอบรางวัล</button><button data-bag="trade">🤝 แลกกับเพื่อน</button></div>
+  <div id="bagbody"></div>
+  <div class="row foot"><div id="bagacts" class="row"></div><form method="dialog"><button>ปิด</button></form></div>
+</dialog>
+<dialog id="gacha"><h2 id="gachaname"></h2><div id="capsule"><span>🎰</span></div><div class="row mid"><button id="gachago" class="big">หมุนเลย!</button><button id="gachaclose">ไว้ก่อน</button></div><p id="gachaodds" class="note"></p></dialog>
+<dialog id="prize"><h2 id="prizetitle"></h2><div id="prizeicon"></div><p id="prizename"></p><form method="dialog"><button class="big">เก็บเลย</button></form></dialog>
+<dialog id="tradebox" class="wide">
+  <h2 id="tradewho"></h2>
+  <div class="two"><section><h3>ของที่ฉันให้</h3><label for="tradecoin">🪙 เหรียญ</label><input id="tradecoin" type="number" min="0" inputmode="numeric" placeholder="0"><div id="trademine" class="grid"></div></section><section><h3>ของที่ฉันได้</h3><div id="tradetheirs" class="grid"></div></section></div>
+  <h3>ในกระเป๋า</h3><div id="tradebag" class="grid"></div>
+  <p id="trademsg" role="status"></p><div class="row foot"><button id="tradeok" class="big"></button><button id="tradeno">ยกเลิก</button></div>
+</dialog>
+<dialog id="more">
+  <h2>⚙️ เพิ่มเติม</h2>
+  <div class="stack"><button id="layoutbtn">✥ ย้ายและปรับขนาดปุ่ม</button><div class="row"><span>กลางวัน / กลางคืน</span><button id="nightbtn" aria-label="สลับกลางวันกลางคืน">🌙</button></div>
+  <button id="savebtn">💾 สำรองเซฟเป็นไฟล์</button><button id="loadbtn">📂 นำเซฟจากไฟล์กลับมา</button></div>
+  <p class="note">ไฟล์สำรองมีเงิน รถ และของแต่งของทุกตัวละครในเครื่องนี้ ใช้ย้ายไปเครื่องอื่นได้</p>
+  <button id="ownerbtn">👑 โหมดเจ้าของเกม</button>
+  <form id="ownerform" hidden><label for="ownercode">รหัสเจ้าของเกม</label><div class="row"><input id="ownercode" autocomplete="off" autocapitalize="characters"><button>เข้า</button></div><p id="ownermsg" role="status"></p></form>
+  <form method="dialog"><button>ปิด</button></form>
+</dialog>
+<dialog id="owner" class="wide">
+  <h2>👑 โหมดเจ้าของเกม</h2>
+  <h3>เสกให้ใคร</h3><div id="ownwho" class="wrap"></div>
+  <h3>เสกเงิน</h3><div class="wrap"><div id="owncoins" class="wrap"></div><form id="giftcoin" class="row"><input id="coinnum" type="number" min="1" max="1000000" inputmode="numeric" placeholder="ใส่จำนวนเอง" aria-label="จำนวนเหรียญ"><button>เสก</button></form></div>
+  <h3>เสกรถและของ</h3><div id="ownitems" class="grid"></div>
+  <h3>สนุกกันทั้งห้อง</h3><div class="wrap"><button id="rainbtn">🎁 โปรยของขวัญ 8 ชิ้น</button><button id="fwbtn">🎆 จุดพลุ</button></div>
+  <form method="dialog"><button>ปิด</button></form>
+</dialog>
+<input id="savefile" type="file" accept=".json,application/json" hidden>
+
 <dialog id="missions"><h2>ภารกิจ</h2><div id="mlist"></div><form method="dialog"><button>ปิด</button></form></dialog>
 
 <dialog id="music">
@@ -172,6 +216,6 @@
 </dialog>
 
 <div id="toasts" role="status" aria-live="polite"></div>
-<script type="module" src="js/main.js?v=6"></script>
+<script type="module" src="js/main.js?v=7"></script>
 </body>
 </html>

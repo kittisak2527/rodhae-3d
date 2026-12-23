@@ -56,25 +56,25 @@ label { display: block; margin: 12px 0 4px; color: var(--dim); }
 #mixmsg { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--dim); }
 #mixbtn[aria-pressed=true] { background: #434c86; }
 #game:has(#show:not([hidden])) #mixer { display: none; }
-#showbtn { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: 150px; z-index: 5; background: var(--pink); color: #fff; font-size: 21px; }
+#showbtn { background: var(--pink); color: #fff; font-size: 21px; }
 #editbtn { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: 44px; z-index: 5; }
 #hint { position: fixed; bottom: 8px; left: 0; right: 0; text-align: center; margin: 0; font-size: 14px; text-shadow: 0 1px 4px #000; pointer-events: none; }
 #drive { position: fixed; bottom: 20px; left: 14px; right: 14px; display: none; justify-content: space-between; pointer-events: none; z-index: 4; }
 .pad { display: flex; gap: 10px; pointer-events: auto; }
 .pad button { width: 62px; height: 62px; padding: 0; font-size: 24px; background: #1b1f3acc; touch-action: none; border-radius: 50%; }
-@media (pointer: coarse) { #drive { display: flex; } #hint { display: none; } #editbtn { bottom: 26px; } #showbtn { bottom: 100px; } }
+@media (pointer: coarse) { #drive { display: flex; } #hint { display: none; } #editbtn { bottom: 26px; } #acts { bottom: 92px; } }
 
-#editor { position: fixed; bottom: 0; left: 0; right: 0; background: var(--panel); padding: 10px 14px max(12px, env(safe-area-inset-bottom)); z-index: 7; }
+:is(#editor, .panel) { position: fixed; bottom: 0; left: 0; right: 0; background: var(--panel); padding: 10px 14px max(12px, env(safe-area-inset-bottom)); z-index: 7; }
 .tabs { display: flex; gap: 6px; overflow-x: auto; }
 .tabs button { white-space: nowrap; }
 .tabs [aria-selected=true] { background: var(--pink); }
 .tabs .done { margin-left: auto; background: var(--yel); color: #221a00; font-weight: 600; }
-#tools { display: flex; gap: 8px; align-items: center; overflow-x: auto; padding: 10px 2px; min-height: 56px; white-space: nowrap; }
+:is(#tools, .tools) { display: flex; gap: 8px; align-items: center; overflow-x: auto; padding: 10px 2px; min-height: 56px; white-space: nowrap; }
 #tools input { width: 210px; flex: none; }
 .sw { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 3px solid #0006; flex: none; }
 .sw[aria-pressed=true] { border-color: #fff; box-shadow: 0 0 0 3px var(--yel); }
 .on { background: var(--yel) !important; color: #221a00; }
-#items { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; }
+:is(#items, .items) { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; }
 .item { flex: none; width: 128px; min-height: 104px; padding: 8px; display: grid; justify-items: center; align-content: start; font-size: 14px; line-height: 1.35; border: 3px solid transparent; }
 .item i { font-style: normal; font-size: 27px; line-height: 1.3; }
 .item b { font-weight: 500; }
@@ -146,7 +146,7 @@ dialog > form[method=dialog] { margin-top: 12px; text-align: right; }
 #hunttouch small { white-space: nowrap; font-size: 12px !important; }
 @media (max-width: 760px) { :is(#painthud, #hunthud) .turfbar { width: 110px; } :is(#painthud, #hunthud) { left: 10px; transform: none; font-size: 15px; } :is(#paintmsg, #huntmsg) { font-size: 26px; } }
 
-@media (max-width: 1360px) { #hud nav button span { display: none; } }
+@media (max-width: 1500px) { #hud nav button span { display: none; } }
 @media (max-width: 760px) { .opt { display: none; } #hud { flex-wrap: wrap; } .chip, #hud nav button { padding: 5px 9px; font-size: 14px; } #ytbox { top: 92px; width: 240px; } #mixer { top: 300px; } #show { right: 50%; transform: translate(50%, -50%); } }
 .tabs, #tools { scrollbar-width: none; }
 #items { scrollbar-width: thin; scrollbar-color: #59619c transparent; }
@@ -171,12 +171,31 @@ dialog > form[method=dialog] { margin-top: 12px; text-align: right; }
 /* ปุ่มบนจอ: เปิดเองได้บนคอมที่จอสัมผัส และโหมดจัดปุ่ม */
 body:is(.touch, .layout) #drive { display: flex; } body:is(.touch, .layout) :is(#joy, #hjoy) { display: grid; } body:is(.touch, .layout) :is(#painttouch, #hunttouch) { display: flex; }
 body.touch :is(#hint, #painthint, #hunthint) { display: none; }
-body.layout :is(#hud, #mixer, #ytbox, #showbtn, #joinpaint, #hint, #toasts) { display: none !important; }
+body.layout :is(#hud, #mixer, #ytbox, #acts, #joinpaint, #hint, #toasts) { display: none !important; }
 body.layout #paintui > :not(#joy):not(#painttouch) { display: none; }
-body.layout :is(#drive .pad button, #editbtn, #joy, #painttouch button) { outline: 2px dashed #fff; outline-offset: 2px; cursor: move; touch-action: none; }
+body.layout :is(#drive .pad button, #editbtn, #footbtn, #joy, #painttouch button) { outline: 2px dashed #fff; outline-offset: 2px; cursor: move; touch-action: none; }
 body.layout .laysel { outline: 4px solid var(--yel) !important; }
 #layoutui { position: fixed; top: 8px; left: 0; right: 0; margin: 0 auto; width: min(460px, 96vw); background: var(--panel); border-radius: 16px; padding: 10px 14px; z-index: 35; text-align: center; }
 #layoutui .row { justify-content: center; } #layoutui .row button { padding: 7px 10px; font-size: 15px; } #layoutui .done { background: var(--yel); color: #221a00; }
 #layoutui p { margin: 6px 0 2px; font-size: 14px; color: var(--dim); } #layoutui label { margin: 0; color: var(--txt); } #layoutui input { touch-action: none; }
 #hostform { margin-bottom: 14px; } #hostform .big { font-size: 16px; padding: 10px 14px; }
 @media (prefers-reduced-motion: reduce) { #toasts div { animation: none; } }
+/* ---------- กระเป๋า แลกของ ภายในรถ ---------- */
+#acts { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: 96vw; bottom: 112px; z-index: 5; display: grid; gap: 8px; justify-items: center; }
+#nearacts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } .act { background: #7a2fe0; font-size: 17px; padding: 9px 16px; } .act:hover { background: #8d45ee; } .act:disabled { background: #1b1f3acc; color: var(--dim); cursor: default; }
+#footbtn { position: fixed; left: 14px; bottom: 96px; z-index: 5; background: #1f9d55; font-size: 17px; }
+.link { width: 100%; margin-top: 10px; background: none; color: var(--dim); text-decoration: underline; }
+dialog.wide { width: min(680px, 96vw); } dialog h3 { margin: 12px 0 6px; font-size: 16px; font-weight: 500; color: var(--dim); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; } .grid .item { width: auto; min-height: 92px; font-size: 13px; }
+.wrap { display: flex; flex-wrap: wrap; gap: 8px; } .stack { display: grid; gap: 8px; } .stack .row { justify-content: space-between; } #giftcoin input { width: 150px; }
+.foot { position: sticky; bottom: -18px; background: #1b1f3a; padding: 10px 0; justify-content: space-between; margin-top: 8px; } .foot .note { margin: 0; } .mid { justify-content: center; }
+#bag .tabs [aria-selected=true] { background: var(--pink); } .shards { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .shards span { background: #0f1226; border-radius: 10px; padding: 4px 10px; font-variant-numeric: tabular-nums; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .two section { background: #0f1226; border-radius: 12px; padding: 4px 12px 12px; min-width: 0; } .two h3 { margin-top: 6px; } .two .grid { margin-top: 8px; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+#askbar { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); z-index: 31; background: var(--panel); border: 2px solid var(--yel); border-radius: 14px; padding: 8px 12px; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+#gacha, #prize { text-align: center; } #capsule { font-size: 96px; line-height: 1.3; } #capsule.shake span { display: inline-block; animation: shake .18s infinite alternate; } @keyframes shake { from { transform: rotate(-9deg); } to { transform: rotate(9deg) scale(1.08); } }
+#prizeicon { font-size: 92px; line-height: 1.25; } #prizename { font-size: 22px; margin: 4px 0 8px; } #prize form { text-align: center !important; } #prize.bigwin { background: #5b2a00; box-shadow: 0 0 0 4px var(--yel); }
+#cabintop { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: 8px; align-items: center; background: var(--panel); border-radius: 14px; padding: 6px 10px; white-space: nowrap; } #cabintop .big { font-size: 16px; padding: 8px 14px; }
+body.incabin :is(#acts, #editbtn, #hornbtn) { display: none !important; } body.incabin #game:has(#decor:not([hidden])) :is(#drive, #footbtn, #hint) { display: none; }
+#mixer { background: var(--mxpat, none), var(--mxbg, #1b1f3a); color: var(--mxtxt, #f5f6ff); border: 2px solid #ffffff40; } #mixer :is(.fader, #mixmsg) { color: inherit; } #mixer .fader output { color: var(--mxled); background: #0a0c18; border-radius: 6px; padding: 0 7px; } #mixer .fader input[type=range] { accent-color: var(--mxfader); } #mixer :is(#presets, #beatrow) button { border-radius: var(--mxr, 10px); color: #fff; } #mixer :is(#presets, #beatrow) button.on { color: #221a00; } #slambtn { border-radius: var(--mxr, 10px); color: #fff; } #mixer .mixtop button { color: #fff; } #mixmsg { background: #0a0c18cc; color: #dfe3ff !important; border-radius: 8px; padding: 4px 8px; }
+@media (max-width: 900px) { #hud nav button { padding: 7px 7px; } #hud nav { gap: 3px; } }
+@media (max-height: 480px) { #acts { bottom: 100px; } body.touch #acts { bottom: 80px; } .act { font-size: 14px; padding: 7px 12px; } #footbtn { bottom: 88px; font-size: 14px; padding: 7px 11px; } #cabintop { top: 48px; padding: 4px 8px; font-size: 14px; } #cabintop button { font-size: 14px !important; padding: 5px 10px !important; } .panel { padding: 6px 10px; } .panel .tools { padding: 5px 2px; min-height: 0; } .panel .tools button:not(.sw) { padding: 4px 10px; font-size: 14px; } #capsule, #prizeicon { font-size: 58px; } .grid .item { min-height: 0; } #askbar { top: 52px; } body.incabin #mixer { top: 92px; } }

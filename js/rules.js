@@ -16,13 +16,37 @@ export const PARTS = {
   flower: { tab: 'deco', name: 'พวงดอกไม้', icon: '🌼', price: 30, power: 0, show: 4 },
   flags:  { tab: 'deco', name: 'ธงราว', icon: '🎏', price: 30, power: 0, show: 4 },
   bear:   { tab: 'deco', name: 'น้องหมีแดนซ์', icon: '🧸', price: 100, power: 0, show: 12 },
+  goldsub: { tab: 'prem', prem: true, name: 'ซับทองคำ', icon: '🏅', price: 0, power: 90, show: 30 },
+  naga:    { tab: 'prem', prem: true, name: 'พญานาคทอง', icon: '🐉', price: 0, power: 0, show: 60 },
+  crown:   { tab: 'prem', prem: true, name: 'มงกุฎรถแห่', icon: '👑', price: 0, power: 0, show: 50 },
+  rocket:  { tab: 'prem', prem: true, name: 'ฮอร์นจรวด', icon: '🚀', price: 0, power: 70, show: 35 },
 };
+// ชุดแต่งลำโพง: กรอบครอบทับอุปกรณ์ที่ติดไว้แล้ว
+export const SKINS = {
+  sk_gold: { name: 'กรอบทองหรู', icon: '🥇' }, sk_neon: { name: 'กรอบนีออน', icon: '💠' }, sk_fire: { name: 'กรอบเปลวไฟ', icon: '🔥' },
+  sk_star: { name: 'กรอบดาว', icon: '🌟' }, sk_flower: { name: 'กรอบพวงมาลัย', icon: '🌸' },
+};
+export const SKIN_SHOW = 10;
+// ของแต่งภายในรถ
+export const ROOM = {
+  plant: { name: 'ต้นไม้', icon: '🪴', price: 60 }, fan: { name: 'พัดลม', icon: '🌀', price: 80 }, bean: { name: 'เบาะนั่ง', icon: '🫘', price: 120 },
+  sofa: { name: 'โซฟา', icon: '🛋️', price: 150 }, fridge: { name: 'ตู้เย็น', icon: '🧊', price: 200 }, fish: { name: 'ตู้ปลา', icon: '🐠', price: 350 },
+  tv: { name: 'ทีวีจอใหญ่', icon: '📺', price: 400 }, drum: { name: 'กลองชุด', icon: '🥁', price: 500 }, speaker: { name: 'ตู้ลำโพงบ้าน', icon: '🔊', price: 300 },
+  arcade: { name: 'ตู้เกม', icon: '🕹️', price: 0, rare: true }, goldcat: { name: 'แมวกวักทอง', icon: '🐱', price: 0, rare: true }, throne: { name: 'บัลลังก์ดีเจ', icon: '💺', price: 0, rare: true },
+};
+export const ROOM_SLOTS = { tuk: 3, pickup: 4, six: 6, ten: 8, trailer: 12 };
+export const KNOBS = { round: 'กลม', square: 'เหลี่ยม', star: 'แคปซูล' };
+export const SKINPATS = { plain: 'เรียบ', stripe: 'ลายทาง', dots: 'ลายจุด', check: 'ตาราง' };
+const newRoom = () => ({ wall: 6, floor: 1, lamp: 4, items: {} });
+const newMixer = () => ({ body: 9, fader: 4, led: 2, knob: 'round', pat: 'plain' });
 
 export const VEHICLES = {
   tuk:    { name: 'สามล้อแห่', price: 0, L: 3.2, W: 1.9, H: 1.8, deck: 0.7, cols: 3, rows: 2, rear: 2, cab: 1.9, speed: 13 },
   pickup: { name: 'กระบะแห่', price: 800, L: 4.3, W: 2.2, H: 1.85, deck: 0.9, cols: 4, rows: 2, rear: 2, cab: 2.7, speed: 16 },
   six:    { name: 'หกล้อแห่', price: 2500, L: 6.5, W: 2.5, H: 2.8, deck: 1.1, cols: 6, rows: 3, rear: 2, cab: 2.0, speed: 14 },
   ten:    { name: 'สิบล้อยักษ์', price: 6000, L: 10, W: 3.0, H: 3.7, deck: 1.2, cols: 9, rows: 4, rear: 3, cab: 2.2, speed: 13 },
+  // ได้จากกาชาปองหรือประกอบชิ้นส่วนเท่านั้น
+  trailer: { name: 'รถพ่วงยักษ์', price: 0, prize: true, L: 13.2, W: 3.3, H: 4.6, deck: 1.25, cols: 12, rows: 5, rear: 3, cab: 2.7, speed: 13 },
 };
 
 export const PATTERNS = { plain: 'สีล้วน', bolt: 'สายฟ้า', wave: 'คลื่น', fire: 'เปลวไฟ', star: 'ดาว', thai: 'ลายไทย' };
@@ -32,8 +56,14 @@ export const ZONES = [
   { id: 'wedding', name: 'แห่ขันหมาก', icon: '💍', x: 64, z: -20, need: 60, base: 110 },
   { id: 'temple', name: 'งานบุญที่วัด', icon: '🛕', x: -25, z: -64, need: 150, base: 180 },
   { id: 'fest', name: 'เวทีประกวดรถแห่', icon: '🏆', x: 25, z: 64, need: 350, base: 320 },
+  { id: 'float', name: 'ตลาดน้ำ', icon: '🛶', x: -144, z: 50, need: 250, base: 260, edge: 130 },
+  { id: 'beach', name: 'ปาร์ตี้ชายหาด', icon: '🏖️', x: 144, z: -50, need: 420, base: 380, edge: 130 },
+  { id: 'newyear', name: 'เคานต์ดาวน์ปีใหม่', icon: '🎆', x: -40, z: -144, need: 500, base: 450, edge: 130 },
+  { id: 'songkran', name: 'ถนนสงกรานต์', icon: '💦', x: 40, z: 144, need: 500, base: 450, edge: 130 },
 ];
 export const ZONE_R = 9;
+// ช่วงเทศกาลจริงตามปฏิทิน งานนั้นได้เหรียญเพิ่ม
+export function season(d = new Date()) { const k = (d.getMonth() + 1) * 100 + d.getDate(); return k >= 1220 || k <= 107 ? 'newyear' : k >= 408 && k <= 420 ? 'songkran' : null; }
 
 export const MISSIONS = [
   { id: 'spk4', name: 'ติดลำโพงให้ครบ 6 ช่อง', reward: 150, ok: s => countTab(s.build, 'spk') >= 6 },
@@ -41,10 +71,15 @@ export const MISSIONS = [
   { id: 'light3', name: 'ติดไฟให้ครบ 3 ช่อง', reward: 120, ok: s => countTab(s.build, 'light') >= 3 },
   { id: 'friend', name: 'เล่นกับเพื่อนในห้องเดียวกัน', reward: 200, ok: s => s.friends >= 1 },
   { id: 'pow150', name: 'ทำพลังเสียงให้ถึง 150', reward: 300, ok: s => stats(s.build).power >= 150 },
-  { id: 'zones', name: 'ไปโชว์ให้ครบทั้ง 4 งาน', reward: 800, ok: s => ZONES.every(z => s.zones.includes(z.id)) },
+  { id: 'zones', name: 'ไปโชว์ให้ครบ 4 งานในเมือง', reward: 800, ok: s => ZONES.slice(0, 4).every(z => s.zones.includes(z.id)) },
   { id: 'paint1', name: 'ชนะสาดสีสงกรานต์ครั้งแรก', reward: 300, ok: s => s.paintWins >= 1 },
   { id: 'hunt1', name: 'ชนะแปลงร่างซ่อนแอบครั้งแรก', reward: 300, ok: s => s.huntWins >= 1 },
   { id: 'big', name: 'เป็นเจ้าของสิบล้อยักษ์', reward: 1000, ok: s => s.owned.includes('ten') },
+  { id: 'spin1', name: 'หมุนกาชาปองครั้งแรก', reward: 200, ok: s => s.spins >= 1 },
+  { id: 'room3', name: 'แต่งภายในรถ 3 ชิ้น', reward: 250, ok: s => Object.keys(s.build.room.items).length >= 3 },
+  { id: 'trade1', name: 'แลกของกับเพื่อนครั้งแรก', reward: 300, ok: s => s.trades >= 1 },
+  { id: 'zones8', name: 'ไปโชว์ให้ครบทั้ง 8 งาน', reward: 2000, ok: s => ZONES.every(z => s.zones.includes(z.id)) },
+  { id: 'trailer', name: 'เป็นเจ้าของรถพ่วงยักษ์', reward: 2000, ok: s => s.owned.includes('trailer') },
 ];
 
 const countTab = (b, tab) => Object.values(b.slots).filter(([p]) => PARTS[p].tab === tab).length;
@@ -61,12 +96,12 @@ export const rowKeys = (v, key) => slotKeys(v).filter(k => k[0] === key[0] && k.
 
 export function newBuild(v = 'tuk') {
   const slots = v === 'tuk' ? { s0_0: ['spk12', 0], s1_0: ['spk12', 2], b0_0: ['spk10', 4] } : {};
-  return { v, body: v === 'tuk' ? 0 : 5, trim: 2, neon: 4, pat: 'bolt', sign: 'รถแห่ซิ่ง', slots };
+  return { v, body: v === 'tuk' ? 0 : 5, trim: 2, neon: 4, pat: 'bolt', sign: 'รถแห่ซิ่ง', slots, room: newRoom(), mixer: newMixer() };
 }
 
 export function stats(b) {
   let power = 0, show = 0;
-  for (const [p] of Object.values(b.slots)) { power += PARTS[p].power; show += PARTS[p].show; }
+  for (const [p, , skin] of Object.values(b.slots)) { power += PARTS[p].power; show += PARTS[p].show + (skin ? SKIN_SHOW : 0); }
   return { power, show };
 }
 
@@ -80,11 +115,15 @@ export function sanitizeBuild(b) {
   const slots = {};
   for (const k of slotKeys(v)) {
     const s = b.slots && Object.hasOwn(b.slots, k) ? b.slots[k] : null;
-    if (Array.isArray(s) && Object.hasOwn(PARTS, s[0])) slots[k] = [s[0], idx(s[1], 0)];
+    if (Array.isArray(s) && Object.hasOwn(PARTS, s[0])) slots[k] = [s[0], idx(s[1], 0), ...(typeof s[2] === 'string' && Object.hasOwn(SKINS, s[2]) ? [s[2]] : [])];
   }
+  const R = newRoom(), M = newMixer(), items = {}, has = (o, q, d) => (typeof q === 'string' && Object.hasOwn(o, q) ? q : d);
+  for (let i = 0; i < ROOM_SLOTS[v]; i++) { const q = has(ROOM, b.room?.items?.[i], null); if (q) items[i] = q; }
   return {
     v, slots, body: idx(b.body, 0), trim: idx(b.trim, 2), neon: idx(b.neon, 4),
     pat: Object.hasOwn(PATTERNS, b.pat) ? b.pat : 'plain', sign: cleanText(b.sign, 18),
+    room: { wall: idx(b.room?.wall, R.wall), floor: idx(b.room?.floor, R.floor), lamp: idx(b.room?.lamp, R.lamp), items },
+    mixer: { body: idx(b.mixer?.body, M.body), fader: idx(b.mixer?.fader, M.fader), led: idx(b.mixer?.led, M.led), knob: has(KNOBS, b.mixer?.knob, M.knob), pat: has(SKINPATS, b.mixer?.pat, M.pat) },
   };
 }
 
@@ -94,8 +133,8 @@ export function placeCost(b, key, part) {
   return (part ? PARTS[part].price : 0) - (old ? PARTS[old[0]].price : 0);
 }
 
-export function reward(zone, score, show, friendsNear) {
-  return Math.round((zone.base + score) * (1 + show / 200) * (1 + 0.25 * Math.min(3, friendsNear)));
+export function reward(zone, score, show, friendsNear, fest = null) {
+  return Math.round((zone.base + score) * (1 + show / 200) * (1 + 0.25 * Math.min(3, friendsNear)) * (fest && fest === zone.id ? 1.5 : 1));
 }
 
 // รางวัลสาดสีสงกรานต์: แพ้ก็ได้เงิน เล่นไม่จบเพราะสนามปิดได้ตามเวลาที่เล่น

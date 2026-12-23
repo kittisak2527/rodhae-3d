@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import * as X from './rules.js';
 import { Truck, updateGlow } from './truck.js';
-import { World } from './world.js';
+import { World, EDGE } from './world.js';
+import * as L from './loot.js';
+import { Social, download, describe } from './social.js';
+import { Cabin, Kid } from './cabin.js';
 import { Music, SONGS } from './audio.js';
 import { Net } from './net.js';
 import { Layout } from './layout.js';
@@ -29,6 +32,10 @@ function fixProfile(p, id) {
     id, name: X.cleanText(p.name, 14) || 'นักแห่', avatar: AVATARS.includes(p.avatar) ? p.avatar : '😎', coins: Math.round(num(p.coins, CONFIG.START_COINS)),
     sec: num(p.sec), shows: num(p.shows), zones: Array.isArray(p.zones) ? p.zones : [], done: Array.isArray(p.done) ? p.done : [], best: num(p.best), paintWins: num(p.paintWins), huntWins: num(p.huntWins),
     mix: X.sanitizeMix(p.mix), owned, builds, v: owned.includes(p.v) ? p.v : 'tuk',
+    // ของที่วางค้างไว้บนพื้นตอนปิดเกม กลับเข้ากระเป๋า
+    bag: (() => { const b = L.sanitizeBag(p.bag); for (const i of Array.isArray(p.ground) ? p.ground.slice(0, 50) : []) if (typeof i === 'string') L.give(b, i); return b; })(), ground: [],
+    daily: p.daily && typeof p.daily.d === 'string' && Array.isArray(p.daily.shows) && Array.isArray(p.daily.spun) ? p.daily : null,
+    boxes: p.boxes && typeof p.boxes === 'object' ? p.boxes : {}, pity: num(p.pity), spins: num(p.spins), trades: num(p.trades),
   };
 }
 function save() {
@@ -43,8 +50,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.5 : 2));
 renderer.shadowMap.enabled = !coarse; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 let shifted = 0;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.1, 700);
-const world = new World(scene), music = new Music();
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.3, 700);
+const world = new World(scene), music = new Music(), cabin = new Cabin(renderer), fest = X.season();
 const resize = () => { shifted = -1; renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
 
@@ -64,6 +71,7 @@ const friendNear = () => [...friends.values()].filter(f => f.truck);
 let avatar = AVATARS[0];
 function loginScreen() {
   const all = Object.values(loadAll());
+  $('avatars').replaceChildren();
   $('profiles').replaceChildren(...all.map(p => fixProfile(p, p.id)).map(p => {
     const b = el('button', { type: 'button' }, el('span', { textContent: `${p.avatar} ${p.name}` }), el('span', { textContent: `🪙 ${p.coins.toLocaleString()}` }));
     b.onclick = () => start(p); return b;
@@ -96,7 +104,8 @@ function start(p) {
   me = p; demo.dispose(); music.init(); setMix(me.mix);
   truck = new Truck(build()); truck.group.position.set(Math.random() * 16 - 8, 0, Math.random() * 14 - 7); truck.group.rotation.y = -0.6; scene.add(truck.group);
   $('login').hidden = true; $('game').hidden = false; $('who').textContent = `${me.avatar} ${me.name}`;
-  hud(); save();
+  kid = new Kid(shirt()); hud(); save();
+  if (fest) toast(fest === 'newyear' ? '🎆 เทศกาลปีใหม่! ไปโชว์ที่งานเคานต์ดาวน์ได้เหรียญเพิ่ม 50%' : '💦 เทศกาลสงกรานต์! ไปโชว์ที่ถนนสงกรานต์ได้เหรียญเพิ่ม 50%', 7000);
   if (!me.shows) toast('กด 🔧 แต่งรถ แล้วขับไปที่วงสีเหลืองเพื่อเปิดโชว์', 6000);
   const code = cleanCode(new URLSearchParams(location.search).get('room'));
   if (okCode(code)) { $('code').value = code; $('room').showModal(); }
@@ -105,18 +114,19 @@ function start(p) {
 function hud() {
   const s = X.stats(build());
   $('coins').textContent = me.coins.toLocaleString(); $('power').textContent = s.power; $('showpt').textContent = s.show; $('time').textContent = X.fmtTime(me.sec);
-  music.bassBoost = Math.min(9, Object.values(build().slots).filter(q => q[0] === 'sub18').length * 1.5);
+  music.bassBoost = Math.min(9, Object.values(build().slots).filter(q => q[0] === 'sub18' || q[0] === 'goldsub').length * 1.5);
 }
 function earn(n, why) { me.coins += n; toast(`+${n.toLocaleString()} 🪙 ${why}`); music.sfx('coin'); hud(); save(); }
 function checkMissions() {
-  const s = { build: build(), shows: me.shows, friends: friendNear().length, zones: me.zones, owned: me.owned, paintWins: me.paintWins, huntWins: me.huntWins };
+  const s = { build: build(), shows: me.shows, friends: friendNear().length, zones: me.zones, owned: me.owned, paintWins: me.paintWins, huntWins: me.huntWins, spins: me.spins, trades: me.trades };
   for (const m of X.MISSIONS) if (!me.done.includes(m.id) && m.ok(s)) { me.done.push(m.id); earn(m.reward, `ภารกิจสำเร็จ: ${m.name}`); }
 }
 
 // ---------- แต่งรถ ----------
 let tab = 'spk', tool = 'spk12', color = 0, wholeRow = false, paintPart = 'body';
 function setEditing(on) {
-  editing = on; truck.setEditing(on); $('editor').hidden = !on; $('editbtn').hidden = on; $('drive').hidden = on; $('hint').hidden = on; speed = 0;
+  if (on) setFoot(false);
+  editing = on; truck.setEditing(on); $('editor').hidden = !on; $('editbtn').hidden = $('footbtn').hidden = on; $('drive').hidden = on; $('hint').hidden = on; speed = 0;
   if (on) { orbit.yaw = Math.PI / 2 + 0.25; orbit.pitch = 0.2; orbit.zoom = 1; drawEditor(); }
 }
 $('editbtn').onclick = () => setEditing(true);
@@ -139,11 +149,15 @@ function drawEditor() {
     inp.onchange = () => { b.sign = X.cleanText(inp.value, 18); rebuilt(); };
     T.append(inp);
     I.replaceChildren(...Object.entries(X.PATTERNS).map(([k, n]) => card({ plain: '⬛', bolt: '⚡', wave: '🌊', fire: '🔥', star: '⭐', thai: '🔶' }[k], n, [], b.pat === k, false, () => { b.pat = k; rebuilt(); })));
+  } else if (tab === 'prem') {
+    const own = [...L.ofKind('prem'), ...L.ofKind('skin')], isSkin = Object.hasOwn(X.SKINS, tool ?? '');
+    T.replaceChildren(pressBtn('🧽 ถอดออก', tool === null, () => { tool = null; drawEditor(); }), ...(isSkin ? [] : swatches(color, i => { color = i; drawEditor(); })), el('span', { className: 'note', textContent: isSkin ? 'แตะลำโพงที่ติดไว้แล้วเพื่อครอบกรอบ' : 'ของพิเศษได้จากกาชาปอง ดรอป แลก หรือประกอบ' }));
+    I.replaceChildren(...own.map(k => card(L.ITEMS[k].icon, L.ITEMS[k].name, ['มี ' + (me.bag[k] || 0), X.PARTS[k] ? (X.PARTS[k].power ? `เสียง +${X.PARTS[k].power}` : `ความสวย +${X.PARTS[k].show}`) : `ความสวย +${X.SKIN_SHOW}`], tool === k, !me.bag[k], () => { tool = k; drawEditor(); })));
   } else if (tab === 'cars') {
     T.replaceChildren(el('span', { textContent: 'รถใหญ่ขึ้น ติดลำโพงได้มากขึ้น แต่ละคันเก็บการแต่งแยกกัน' }));
     I.replaceChildren(...Object.entries(X.VEHICLES).map(([k, v]) => {
       const own = me.owned.includes(k);
-      return card({ tuk: '🛺', pickup: '🛻', six: '🚚', ten: '🚛' }[k], v.name, [`${X.slotKeys(k).length} ช่อง`, own ? (me.v === k ? 'ใช้อยู่' : 'กดเพื่อใช้') : `🪙 ${v.price.toLocaleString()}`], me.v === k, !own && me.coins < v.price, () => pickCar(k));
+      return card({ tuk: '🛺', pickup: '🛻', six: '🚚', ten: '🚛', trailer: '🚛' }[k], v.name, [`${X.slotKeys(k).length} ช่อง`, own ? (me.v === k ? 'ใช้อยู่' : 'กดเพื่อใช้') : v.prize ? '🎁 รางวัลใหญ่' : `🪙 ${v.price.toLocaleString()}`], me.v === k, !own && (v.prize || me.coins < v.price), () => pickCar(k));
     }));
   } else {
     T.replaceChildren(pressBtn('🧽 ถอดออก', tool === null, () => { tool = null; drawEditor(); }), pressBtn('↔ ทั้งแถว', wholeRow, () => { wholeRow = !wholeRow; drawEditor(); }), ...swatches(color, i => { color = i; drawEditor(); }), el('span', { className: 'note', textContent: 'แตะช่องบนรถเพื่อติด · ถอดแล้วได้เงินคืนเต็ม' }));
@@ -154,6 +168,7 @@ function drawEditor() {
 function pickCar(k) {
   if (!me.owned.includes(k)) {
     const v = X.VEHICLES[k];
+    if (v.prize) { music.sfx('no'); toast('คันนี้ได้จากกาชาปอง หรือประกอบชิ้นส่วนครบ 8 งานในกระเป๋า 🎒', 5000); return; }
     if (me.coins < v.price) { music.sfx('no'); toast(`ขาดอีก ${(v.price - me.coins).toLocaleString()} 🪙 ออกไปโชว์เก็บเงินก่อน`); return; }
     if (!confirm(`ซื้อ${v.name} ราคา ${v.price.toLocaleString()} เหรียญในเกมไหม`)) return;
     me.coins -= v.price; me.owned.push(k); me.builds[k] = X.newBuild(k); music.sfx('coin'); toast(`ได้${v.name}คันใหม่แล้ว!`);
@@ -165,15 +180,11 @@ function rebuilt() {
   net.send({ t: 'hi', ...hello() });
 }
 function clickSlot(key) {
-  const b = build(), list = wholeRow ? X.rowKeys(me.v, key) : [key];
+  const list = wholeRow ? X.rowKeys(me.v, key) : [key];
   let n = 0, broke = false;
   for (const k of list) {
-    const old = b.slots[k];
-    if (tool === null ? !old : old && old[0] === tool && old[1] === color) continue;
-    const cost = X.placeCost(b, k, tool);
-    if (cost > me.coins) { broke = true; break; }
-    me.coins -= cost; n++;
-    if (tool === null) delete b.slots[k]; else b.slots[k] = [tool, color];
+    const r = L.setSlot(me, k, tool, color);
+    if (r === 'ok') n++; else if (r === 'poor') { broke = true; break; } else if (r === 'none') { if (!n) { music.sfx('no'); toast('ไม่มีของชิ้นนี้ในกระเป๋าแล้ว'); } break; } else if (r === 'empty' && list.length === 1) toast('ติดลำโพงหรือไฟที่ช่องนี้ก่อน แล้วค่อยครอบกรอบ');
   }
   if (broke) { music.sfx('no'); toast('เงินไม่พอแล้ว ออกไปโชว์เก็บเงินกัน'); } else if (n) music.sfx(tool ? 'place' : 'sell');
   if (n) rebuilt();
@@ -210,6 +221,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyH' && !e.repeat) horn();
   if (e.code === 'KeyB' && !e.repeat) slam();
   if (e.code === 'KeyM' && !e.repeat) openMini();
+  if (e.code === 'KeyF' && !e.repeat && !cabin.active && !editing) setFoot(!foot);
+  if (e.code === 'KeyE' && !e.repeat) $('acts').querySelector('button:not([hidden]):not(:disabled)')?.click();
 });
 addEventListener('keyup', e => { if (CODE[e.code]) keys[CODE[e.code]] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -232,7 +245,7 @@ $('fullbtn').onclick = async () => {
   } catch { toast('เครื่องนี้เปิดเต็มจอไม่ได้'); return; }
   if (coarse) try { await screen.orientation.lock('landscape'); } catch { /* บางเครื่องล็อกแนวจอไม่ได้ ไม่เป็นไร */ }
 };
-const layout = new Layout({ ui: $, coarse, before() { if (editing) setEditing(false); showMixer(false); speed = 0; for (const k in keys) keys[k] = false; } });
+const layout = new Layout({ ui: $, coarse, before() { $('more').close(); leaveCabin(); setFoot(false); if (editing) setEditing(false); showMixer(false); speed = 0; for (const k in keys) keys[k] = false; } });
 $('rotateskip').onclick = () => $('rotate').classList.add('skip');
 
 // ---------- โชว์ตามจังหวะ ----------
@@ -249,7 +262,7 @@ function startShow(z) {
   }
   show = { z, notes, end: now + (SHOW_SEC + 1) * 1000, score: 0, combo: 0, hits: 0, flash: [0, 0, 0], text: '' };
   speed = 0; for (const k in keys) keys[k] = false;
-  $('show').hidden = false; $('showname').textContent = `${z.icon} ${z.name}`; $('editbtn').hidden = true; $('drive').hidden = true; $('hint').hidden = true;
+  $('show').hidden = false; $('showname').textContent = `${z.icon} ${z.name}`; $('editbtn').hidden = true; $('drive').hidden = true; $('hint').hidden = true; $('footbtn').hidden = true;
   net.send({ t: 'show', z: z.id });
 }
 function hitLane(l) {
@@ -285,11 +298,11 @@ function tickShow(dt) {
 function endShow() {
   const { z, score, hits, notes } = show; show = null;
   const near = friendNear().filter(f => Math.hypot(f.truck.group.position.x - z.x, f.truck.group.position.z - z.z) < 16).length;
-  $('show').hidden = true; $('editbtn').hidden = false; $('drive').hidden = false; $('hint').hidden = false;
+  $('show').hidden = true; $('editbtn').hidden = $('footbtn').hidden = false; $('drive').hidden = false; $('hint').hidden = false;
   cooldown[z.id] = performance.now() + 45000; me.shows++; if (!me.zones.includes(z.id)) me.zones.push(z.id);
   me.best = Math.max(me.best, score);
-  earn(X.reward(z, score, X.stats(build()).show, near), `กดโดน ${hits}/${notes.length}${near ? ' · โบนัสมากับเพื่อน' : ''}`);
-  checkMissions();
+  earn(X.reward(z, score, X.stats(build()).show, near, fest), `กดโดน ${hits}/${notes.length}${near ? ' · โบนัสมากับเพื่อน' : ''}`);
+  social.showDone(z); save(); checkMissions();
 }
 $('showbtn').onclick = () => { const z = zoneHere(); if (z) startShow(z); };
 
@@ -312,7 +325,7 @@ function drawMini() {
   $('teamrow').hidden = !!f || !net.online || game !== 'paint'; $('levelrow').hidden = !!f || (game === 'paint' && vs && net.online);
   $('levellbl').textContent = game === 'paint' ? 'ความเก่งของอีกทีม (ยิ่งเก่งยิ่งได้เหรียญเยอะ)' : 'ความเก่งของบอท';
 }
-function openMini() { if (!me || show || inGame()) return; if (editing) setEditing(false); drawMini(); $('mini').showModal(); }
+function openMini() { if (!me || show || inGame()) return; leaveCabin(); if (editing) setEditing(false); drawMini(); $('mini').showModal(); }
 $('minibtn').onclick = openMini;
 $('joinpaint').onclick = () => { if (openMatch) game = openMatch.g; openMini(); };
 const setMatch = (id, g = 'paint') => { const f = friends.get(id); openMatch = f ? { id, g } : null; $('joinpaint').hidden = !f || inGame(); if (f) $('joinpaint').textContent = `${GAMES[g][0]} ${f.name} ชวนเล่น${GAMES[g][1]}! กดเข้าร่วม`; if ($('mini').open) drawMini(); };
@@ -385,7 +398,13 @@ function drawMixer() {
     : music.synced ? `${Math.round(music.bpm * 10) / 10} จังหวะ/นาที · เบสไม่ตรงเพลง เคาะใหม่หรือกดเลื่อน` : 'เคาะ 🥁 ตามเพลง 4 ครั้งขึ้นไป แล้วเบสรถแห่จะตบตามเพลง';
 }
 const sendSync = () => { drawMixer(); if (music.anchor !== null) net.send({ t: 'bpm', bpm: music.bpm, a: music.anchor }); };
-const showMixer = on => { $('mixer').hidden = !on; $('mixbtn').setAttribute('aria-pressed', on); if (on) drawMixer(); };
+// หน้ามิกเซอร์ใช้สีและทรงปุ่มที่แต่งไว้ในรถ
+const PATS = { plain: 'none', stripe: 'repeating-linear-gradient(45deg,#ffffff26 0 10px,transparent 10px 24px)', dots: 'radial-gradient(#ffffff3d 25%,transparent 27%) 0 0/18px 18px', check: 'repeating-conic-gradient(#ffffff24 0 25%,transparent 0 50%) 0 0/28px 28px' };
+function themeMixer() {
+  const m = build().mixer, s = $('mixer').style, C = X.COLORS, light = [2, 3, 4, 8].includes(m.body);
+  s.setProperty('--mxbg', C[m.body]); s.setProperty('--mxpat', PATS[m.pat]); s.setProperty('--mxfader', C[m.fader]); s.setProperty('--mxled', C[m.led]); s.setProperty('--mxtxt', light ? '#14172b' : '#f5f6ff'); s.setProperty('--mxr', { round: '99px', square: '3px', star: '14px 4px' }[m.knob]);
+}
+const showMixer = on => { if (me) themeMixer(); $('mixer').hidden = !on; $('mixbtn').setAttribute('aria-pressed', on); if (on) drawMixer(); };
 $('mixbtn').onclick = () => showMixer($('mixer').hidden);
 $('mixclose').onclick = () => showMixer(false);
 $('openmix').onclick = () => { $('music').close(); showMixer(true); };
@@ -411,28 +430,120 @@ document.querySelectorAll('[data-open]').forEach(b => (b.onclick = () => {
   $(b.dataset.open).showModal();
 }));
 
+// ---------- ลงเดิน เข้าไปในรถ และปุ่มใกล้ตัว ----------
+let foot = false, kid = null, footSpeed = 0, roomTab = 'item', roomSlot = 0, deco = false, actSig = '';
+const shirt = () => Math.max(0, AVATARS.indexOf(me.avatar)) % 9, myId = () => net.peer?.id ?? 'me';
+const here = () => { const g = foot ? kid.group : truck.group; return [g.position.x, g.position.z, g.rotation.y]; };
+// ดันคนออกจากตัวรถ
+function pushOut(p, T) {
+  const g = T.group, d = T.def, dx = p.x - g.position.x, dz = p.z - g.position.z, c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y); let lx = dx * c - dz * s, lz = dx * s + dz * c;
+  const w = d.W / 2 + 0.5, a = -d.L / 2 - 0.5, b = d.L / 2 + d.cab + 0.5; if (Math.abs(lx) > w || lz < a || lz > b) return;
+  const m = Math.min(w - Math.abs(lx), lz - a, b - lz); if (m === w - Math.abs(lx)) lx = (Math.sign(lx) || 1) * w; else lz = m === lz - a ? a : b;
+  p.x = g.position.x + lx * c + lz * s; p.z = g.position.z - lx * s + lz * c;
+}
+function gapTo(p, T) { const g = T.group, d = T.def, dx = p.x - g.position.x, dz = p.z - g.position.z, c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y), lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.hypot(Math.max(0, Math.abs(lx) - d.W / 2), Math.max(0, -d.L / 2 - lz, lz - d.L / 2 - d.cab)); }
+function setFoot(on) {
+  if (!me || on === foot || show) return; if (editing && on) setEditing(false); foot = on; speed = footSpeed = 0; orbit.yaw = 0; snap = true;
+  if (on) { const g = truck.group, r = g.rotation.y, o = truck.def.W / 2 + 1.2; kid.group.position.set(g.position.x + Math.cos(r) * o, 0, g.position.z - Math.sin(r) * o); kid.group.rotation.y = r; scene.add(kid.group); } else kid.group.removeFromParent();
+  $('footbtn').textContent = on ? '🚚 ขึ้นรถ' : '🚶 ลงเดิน'; $('editbtn').hidden = on;
+}
+$('footbtn').onclick = () => { if (cabin.active) leaveCabin(); else setFoot(!foot); };
+function walk(dt) {
+  const g = kid.group, free = !typing(), gas = free ? (keys.up ? 1 : 0) - (keys.down ? 0.5 : 0) : 0, turn = free ? (keys.left ? 1 : 0) - (keys.right ? 1 : 0) : 0;
+  footSpeed += (gas * 7 - footSpeed) * Math.min(1, dt * 9); g.rotation.y += turn * 2.7 * dt; g.position.x += Math.sin(g.rotation.y) * footSpeed * dt; g.position.z += Math.cos(g.rotation.y) * footSpeed * dt;
+  world.collide(g.position, 0.4); pushOut(g.position, truck); for (const f of friends.values()) if (f.truck) pushOut(g.position, f.truck); g.position.y = 0;
+  kid.update(dt, footSpeed); if (Math.abs(footSpeed) > 1 && !touches.size) orbit.yaw += wrapA(-orbit.yaw) * Math.min(1, dt * 1.5);
+}
+function enterCabin(id) {
+  const T = id === 'me' ? truck : friends.get(id)?.truck; if (!T) return; const mine = id === 'me';
+  cabin.open(id, T.build, { color: shirt() }); orbit.yaw = 0; orbit.pitch = 0.35; orbit.zoom = 1; deco = false; actSig = ''; footSpeed = 0;
+  document.body.classList.add('incabin'); $('cabinui').hidden = false; $('decobtn').hidden = !mine; $('decor').hidden = true; $('footbtn').textContent = '🚪 ออกจากรถ';
+  $('cabinname').textContent = mine ? 'รถของฉัน' : `รถของ ${friends.get(id).name}`;
+}
+function leaveCabin() { if (!cabin.active) return; cabin.close(); deco = false; snap = true; orbit.pitch = 0.3; document.body.classList.remove('incabin'); $('cabinui').hidden = true; $('footbtn').textContent = '🚚 ขึ้นรถ'; actSig = ''; }
+$('decobtn').onclick = () => { deco = !deco; $('decor').hidden = !deco; roomSlot = 0; drawDecor(); };
+document.querySelectorAll('[data-room]').forEach(b => (b.onclick = () => { roomTab = b.dataset.room; drawDecor(); }));
+function redecor() { cabin.setBuild(build()); hud(); save(); drawDecor(); checkMissions(); themeMixer(); net.send({ t: 'hi', ...hello() }); }
+let mixPart = 'body', roomPart = 'wall';
+function drawDecor() {
+  cabin.pickSlot(deco && roomTab === 'item' ? roomSlot : null); cabin.focus = deco ? roomTab : null; $('decobtn').textContent = deco ? 'เสร็จแล้ว ✓' : '🎨 แต่งภายใน'; if (!deco) return;
+  for (const b of document.querySelectorAll('[data-room]')) b.setAttribute('aria-selected', b.dataset.room === roomTab);
+  const b = build(), T = $('roomtools'), I = $('roomitems'), left = I.scrollLeft;
+  if (roomTab === 'item') {
+    const n = X.ROOM_SLOTS[b.v], set = id => { const r = L.setRoom(me, roomSlot, id); if (r === 'ok') { music.sfx(id ? 'place' : 'sell'); redecor(); } else if (r !== 'same') { music.sfx('no'); toast(r === 'poor' ? 'เหรียญไม่พอ' : 'ชิ้นนี้ได้จากกาชาปองหรือประกอบชิ้นส่วน'); } };
+    T.replaceChildren(pressBtn('🧽 เอาออก', false, () => set(null)), ...Array.from({ length: n }, (_, i) => pressBtn(`จุด ${i + 1}${b.room.items[i] ? ' ' + X.ROOM[b.room.items[i]].icon : ''}`, roomSlot === i, () => { roomSlot = i; drawDecor(); })));
+    I.replaceChildren(...Object.entries(X.ROOM).map(([k, r]) => card(r.icon, r.name, [r.rare ? `🎁 มี ${me.bag[k] || 0}` : `🪙 ${r.price}`], b.room.items[roomSlot] === k, r.rare ? !me.bag[k] : me.coins < r.price, () => set(k))));
+  } else if (roomTab === 'color') {
+    T.replaceChildren(...[['wall', 'ผนัง'], ['floor', 'พื้น'], ['lamp', 'ไฟ']].map(([k, n]) => pressBtn(n, roomPart === k, () => { roomPart = k; drawDecor(); })), ...swatches(b.room[roomPart], i => { b.room[roomPart] = i; redecor(); })); I.replaceChildren();
+  } else {
+    T.replaceChildren(...[['body', 'ตัวเครื่อง'], ['fader', 'คันโยก'], ['led', 'ไฟ LED']].map(([k, n]) => pressBtn(n, mixPart === k, () => { mixPart = k; drawDecor(); })), ...swatches(b.mixer[mixPart], i => { b.mixer[mixPart] = i; redecor(); }));
+    I.replaceChildren(...Object.entries(X.KNOBS).map(([k, n]) => card({ round: '🔘', square: '🟦', star: '💊' }[k], 'ปุ่ม' + n, [], b.mixer.knob === k, false, () => { b.mixer.knob = k; redecor(); })), ...Object.entries(X.SKINPATS).map(([k, n]) => card({ plain: '⬛', stripe: '🦓', dots: '🐞', check: '🏁' }[k], n, [], b.mixer.pat === k, false, () => { b.mixer.pat = k; redecor(); })));
+  }
+  I.scrollLeft = left;
+}
+$('trymix').onclick = () => showMixer($('mixer').hidden);
+// ปุ่มที่ขึ้นตามของใกล้ตัว
+function nearby() {
+  if (show || editing || cabin.active || Math.abs(foot ? 0 : speed) > 6) return []; const [x, z] = here(), p = { x, z }, out = [], dist = q => Math.hypot(q.x - x, q.z - z);
+  const s = world.spots.find(q => Math.hypot(q.zone.x - x, q.zone.z - z) < 16);
+  const d = social.nearDrop(x, z, foot ? 2.6 : 5); if (d) out.push([`🫳 หยิบ ${L.ITEMS[d.item].name}`, () => social.grab(d)]);
+  if (s) {
+    if (foot) { const i = s.boxes.findIndex((q, k) => dist(q) < 2.6 && social.boxReady(s.zone, k)); if (i >= 0) out.push(['🎁 เปิดกล่องปริศนา', () => social.openBox(s.zone, i)]); }
+    if (dist(s.machine) < (foot ? 4 : 13)) { const c = social.canSpin(s.zone); out.push(c === 'ok' ? ['🎰 หมุนกาชาปองฟรี!', () => social.openGacha(s.zone)] : [c === 'done' ? '🎰 พรุ่งนี้มาหมุนใหม่' : '🎰 โชว์งานนี้ก่อน แล้วหมุนฟรี', null]); }
+  }
+  if (foot) { if (gapTo(p, truck) < 2.2) out.push(['🚪 เข้าไปในรถ', () => enterCabin('me')]); for (const [id, f] of friends) if (f.truck && gapTo(p, f.truck) < 2.2) { out.push([`👀 เข้าไปดูรถ ${f.name}`, () => enterCabin(id)]); break; } }
+  for (const [id, f] of friends) if (f.truck && (gapTo(p, f.truck) < 6 || (f.kid?.group.parent && dist(f.kid.group.position) < 5))) { out.push([`🤝 แลกของกับ ${f.name}`, () => social.ask(id)]); break; }
+  return out.slice(0, 3);
+}
+function drawActs() {
+  const list = nearby(), sig = list.map(a => a[0]).join('|'); if (sig === actSig) return; actSig = sig;
+  $('nearacts').replaceChildren(...list.map(([t, fn]) => { const b = el('button', { type: 'button', textContent: t, disabled: !fn, className: 'act' }); if (fn) b.onclick = () => { b.blur(); fn(); actSig = '?'; }; return b; }));
+}
+function moveFriend(f, id, dt) {
+  const on = f.foot && !f.inn; if (!f.kid && f.foot) { f.kid = new Kid(Math.max(0, AVATARS.indexOf(f.av)) % 9); f.kid.setTag(`${f.owner ? '👑 ' : ''}${f.name}`); f.kid.group.position.set(f.foot[0], 0, f.foot[1]); }
+  if (!f.kid) return; const g = f.kid.group; if (!on) { g.removeFromParent(); return; } if (!g.parent) { scene.add(g); g.position.set(f.foot[0], 0, f.foot[1]); }
+  const a = 1 - Math.exp(-dt * 9), dx = f.foot[0] - g.position.x, dz = f.foot[1] - g.position.z; g.position.x += dx * a; g.position.z += dz * a; g.rotation.y += wrapA(f.foot[2] - g.rotation.y) * a; f.kid.update(dt, Math.hypot(dx, dz) * 9);
+}
+const social = new Social({
+  $, el, card, btn: pressBtn, toast, sfx: k => music.sfx(k), me: () => me, get net() { return net; }, friends, scene, pos: here, hud, save, check: checkMissions,
+  busy: () => !!(show || inGame() || layout.on || editing), hello: () => net.send({ t: 'hi', ...hello() }), fireworks: (sec = 12) => { world.party = clock.elapsedTime + sec; world.fxNext = 0; },
+});
+// สำรองและนำเซฟกลับมา
+$('savebtn').onclick = () => { save(); download(loadAll()); toast('บันทึกไฟล์สำรองแล้ว เก็บไฟล์นี้ไว้ให้ดี', 5000); };
+for (const id of ['loadbtn', 'loginload']) $(id).onclick = () => $('savefile').click();
+$('savefile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return; const got = file.size < 3e6 ? L.readBackup(await file.text()) : null; if (!got) { toast('ไฟล์นี้ไม่ใช่เซฟของเกมรถแห่', 4500); return; }
+  save(); const all = loadAll(); let n = 0;
+  for (const [id, raw] of Object.entries(got)) { const p = fixProfile(raw, id); if (all[id] && !confirm(`ในเครื่องนี้มีเซฟเดิมอยู่แล้ว\nในเครื่อง: ${describe(all[id])}\nในไฟล์: ${describe(p)}\n\nใช้เซฟจากไฟล์แทนไหม`)) continue; all[id] = p; n++; }
+  if (!n) return; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { toast('เซฟเกมไม่ได้ ที่เก็บข้อมูลของเบราว์เซอร์เต็มหรือถูกปิดไว้'); return; }
+  // เริ่มใหม่เพื่อไม่ให้เซฟที่เล่นอยู่ทับของที่เพิ่งนำเข้า
+  me = null; net.leave(); location.reload();
+};
+
 // ---------- ออนไลน์ ----------
-const hello = () => ({ name: me.name, av: me.avatar, build: build() });
+const hello = () => ({ name: me.name, av: me.avatar, build: build(), ow: social.owner });
 const net = new Net({
   join(id) {
     if (!friends.has(id)) friends.set(id, { name: 'เพื่อน', av: '🙂', to: null });
-    net.send({ t: 'hi', ...hello() }); if (net.isHost) net.send({ t: 'music', ...music.snapshot() });
+    net.send({ t: 'hi', ...hello() }); if (net.isHost) net.send({ t: 'music', ...music.snapshot() }); social.joined();
     if (paint.active && paint.host && !paint.over) net.send({ t: 'po' });
     if (hunt.active && hunt.host && !hunt.over) net.send({ t: 'ho' });
     drawRoom();
   },
-  leave(id) { const f = friends.get(id); if (!f) return; f.truck?.dispose(); friends.delete(id); paint.left(id); hunt.left(id); if (openMatch?.id === id) setMatch(null); toast(`${f.name} ออกจากห้องแล้ว`); if (dj === id) dj = 'me'; drawRoom(); },
+  leave(id) { const f = friends.get(id); if (!f) return; social.left(id); if (cabin.active && cabin.owner === id) leaveCabin(); f.kid?.dispose(); f.truck?.dispose(); friends.delete(id); paint.left(id); hunt.left(id); if (openMatch?.id === id) setMatch(null); toast(`${f.name} ออกจากห้องแล้ว`); if (dj === id) dj = 'me'; drawRoom(); },
   closed(why) { clearFriends(); toast(why, 5000); drawRoom(); },
   message(id, m) {
     let f = friends.get(id); if (!f) friends.set(id, (f = { name: 'เพื่อน', av: '🙂', to: null }));
     if (m.t === 'hi') {
       const isNew = !f.truck, b = X.sanitizeBuild(m.build);
-      f.name = X.cleanText(m.name, 14) || 'เพื่อน'; f.av = AVATARS.includes(m.av) ? m.av : '🙂';
+      f.owner = m.ow === true; f.name = X.cleanText(m.name, 14) || 'เพื่อน'; f.av = AVATARS.includes(m.av) ? m.av : '🙂';
       if (isNew) { f.truck = new Truck(b); f.truck.group.position.set(6, 0, 4); f.speed = 0; scene.add(f.truck.group); toast(`${f.av} ${f.name} เข้ามาเล่นด้วยแล้ว!`); music.sfx('coin'); }
       else f.truck.setBuild(b);
-      f.truck.setTag(`${f.av} ${f.name}`); drawRoom(); if (isNew) checkMissions();
+      if (cabin.active && cabin.owner === id) cabin.setBuild(b);
+      f.truck.setTag(`${f.owner ? '👑' : f.av} ${f.name}`); drawRoom(); if (isNew) checkMissions();
     } else if (m.t === 'pos' && Array.isArray(m.p) && m.p.length === 4 && m.p.every(Number.isFinite)) {
-      const [x, z, r, s] = m.p; f.to = [THREE.MathUtils.clamp(x, -110, 110), THREE.MathUtils.clamp(z, -110, 110), r]; f.speed = THREE.MathUtils.clamp(s, -20, 20);
+      const [x, z, r, s] = m.p; f.to = [THREE.MathUtils.clamp(x, EDGE.x0, EDGE.x1), THREE.MathUtils.clamp(z, EDGE.z0, EDGE.z1), r];
+      f.foot = Array.isArray(m.f) && m.f.length === 3 && m.f.every(Number.isFinite) ? m.f.map(q => THREE.MathUtils.clamp(q, -180, 180)) : null; f.inn = typeof m.i === 'string' ? m.i : null; f.speed = THREE.MathUtils.clamp(s, -20, 20);
       if (f.mic !== !!m.mic) { f.mic = !!m.mic; drawRoom(); }
     } else if (m.t === 'music') {
       if (m.kind === 'yt') { const v = X.parseYouTube(m.id); const same = v && music.kind === 'yt' && music.videoId === v && Math.abs(music.snapshot().pos - num(m.pos)) < 3; if (v && !same) setMusic({ kind: 'yt', id: v, pos: m.pos, bpm: m.bpm, a: m.a }, id); }
@@ -443,11 +554,12 @@ const net = new Net({
     else if (m.t === 'po' || m.t === 'ho') { setMatch(id, m.t === 'po' ? 'paint' : 'hunt'); music.sfx('coin'); }
     else if (['hj', 'hs', 'hr', 'ha', 'hc', 'hf', 'ht', 'he', 'hx', 'hq'].includes(m.t)) { hunt.message(id, m); if (m.t === 'he' || m.t === 'hx') endMatch(id, 'hunt'); }
     else if (['pj', 'ps', 'pr', 'pa', 'ph', 'pe', 'px', 'pq'].includes(m.t)) { paint.message(id, m); if (m.t === 'pe' || m.t === 'px') endMatch(id, 'paint'); }
+    else if (social.message(id, m)) { /* จัดการแล้ว */ }
     else if (m.t === 'horn') music.sfx('horn');
     else if (m.t === 'show') { const z = X.ZONES.find(q => q.id === m.z); if (z) toast(`${f.av} ${f.name} กำลังโชว์ที่${z.name}`); }
   },
 });
-function clearFriends() { for (const id of friends.keys()) { paint.left(id); hunt.left(id); } setMatch(null); for (const f of friends.values()) f.truck?.dispose(); friends.clear(); dj = 'me'; }
+function clearFriends() { if (cabin.active && cabin.owner !== 'me') leaveCabin(); for (const [id, f] of friends) { paint.left(id); hunt.left(id); social.left(id); f.kid?.dispose(); } setMatch(null); for (const f of friends.values()) f.truck?.dispose(); friends.clear(); dj = 'me'; }
 function drawRoom() {
   $('roomoff').hidden = net.online; $('roomon').hidden = !net.online; $('roomcode').textContent = net.code || '';
   $('roomlbl').textContent = net.online ? `ห้อง ${net.code} (${friends.size + 1}/${CONFIG.MAX_PLAYERS})` : 'เล่นกับเพื่อน';
@@ -487,7 +599,7 @@ $('micbtn').onclick = async () => {
 };
 // ระหว่างเล่นมินิเกม รถจอดอยู่ ส่งตำแหน่งนาน ๆ ครั้งพอ
 let posN = 0;
-setInterval(() => { if (me && net.online && (!inGame() || posN++ % 12 === 0)) { const g = truck.group; net.send({ t: 'pos', p: [g.position.x, g.position.z, g.rotation.y, speed].map(n => +n.toFixed(3)), mic: !!net.mic }); } }, 90);
+setInterval(() => { if (me && net.online && (!inGame() || posN++ % 12 === 0)) { const g = truck.group; net.send({ t: 'pos', p: [g.position.x, g.position.z, g.rotation.y, speed].map(n => +n.toFixed(3)), mic: !!net.mic, ...(foot ? { f: (cabin.active ? cabin.pos() : here()).map(n => +n.toFixed(3)), ...(cabin.active ? { i: cabin.owner === 'me' ? myId() : cabin.owner } : {}) } : {}) }); } }, 90);
 addEventListener('pagehide', () => { save(); net.leave(); });
 
 // ---------- เก็บเวลา ----------
@@ -501,42 +613,48 @@ setInterval(() => {
 // ---------- วงรอบเกม ----------
 const clock = new THREE.Clock(), look = new THREE.Vector3(), want = new THREE.Vector3(), camAt = new THREE.Vector3(0, 6, 16);
 function drive(dt) {
-  const d = truck.def, g = truck.group, free = !editing && !show && !typing();
+  const d = truck.def, g = truck.group, free = !foot && !editing && !show && !typing();
   const gas = free ? (keys.up ? 1 : 0) - (keys.down ? 1 : 0) : 0, turn = free ? (keys.left ? 1 : 0) - (keys.right ? 1 : 0) : 0;
   const target = gas > 0 ? d.speed : gas < 0 ? -d.speed * 0.4 : 0;
   speed += THREE.MathUtils.clamp(target - speed, -(gas ? 16 : 9) * dt, (gas ? 9 : 9) * dt);
   g.rotation.y += turn * THREE.MathUtils.clamp(speed / 5, -1, 1) * (d.L > 8 ? 1.15 : 1.5) * dt;
   g.position.x += Math.sin(g.rotation.y) * speed * dt; g.position.z += Math.cos(g.rotation.y) * speed * dt;
-  if (world.collide(g.position, d.W * 0.75)) speed *= 1 - Math.min(1, dt * 5);
+  g.position.y = 0; if (world.collide(g.position, d.W * 0.75)) speed *= 1 - Math.min(1, dt * 5);
   // กล้องค่อย ๆ กลับมาอยู่หลังรถตอนขับ
-  if (Math.abs(speed) > 2 && !touches.size) orbit.yaw += wrapA(-orbit.yaw) * Math.min(1, dt * 1.5);
+  if (!foot && Math.abs(speed) > 2 && !touches.size) orbit.yaw += wrapA(-orbit.yaw) * Math.min(1, dt * 1.5);
 }
 function frame() {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime, pulse = music.pulse(), beat = music.beat();
   updateGlow(pulse, t, music.playing, world.night);
   if (paint.active) { music.setLevel(1); paint.frame(dt, t); return; }
   if (hunt.active) { music.setLevel(0.45); hunt.frame(dt, t); return; }
+  if (cabin.active) {
+    const own = cabin.owner === 'me' ? myId() : cabin.owner, list = [...friends.entries()].filter(([, f]) => f.inn === own && f.foot).map(([id, f]) => ({ id, name: f.name, color: Math.max(0, AVATARS.indexOf(f.av)) % 9, f: f.foot })), busy = typing();
+    for (const f of friends.values()) if (f.truck && f.to) { f.truck.group.position.set(f.to[0], 0, f.to[1]); f.truck.group.rotation.y = f.to[2]; }
+    music.setLevel(1); cabin.frame(dt, t, busy ? {} : keys, orbit, pulse, list, deco ? $('decor').offsetHeight : 0); shifted = -1; return;
+  }
   if (!me) {
     demo.update(dt, 0, Math.exp(-((t * 2) % 1) * 4), t);
     const a = t * 0.18 + 0.7; cam.position.set(Math.sin(a) * 17, 6, Math.cos(a) * 17); cam.lookAt(0, 3, 0);
     world.update(t, demo.group.position, [], false, beat, () => false);
   } else {
-    drive(dt); truck.update(dt, speed, pulse, t);
-    const g = truck.group, spots = [g.position];
-    for (const f of friends.values()) if (f.truck) {
-      const q = f.truck.group; spots.push(q.position);
+    drive(dt); if (foot) walk(dt); truck.update(dt, speed, pulse, t);
+    const g = foot ? kid.group : truck.group, spots = [truck.group.position];
+    for (const [id, f] of friends) if (f.truck) {
+      moveFriend(f, id, dt); const q = f.truck.group; spots.push(q.position);
       if (f.to) { const k = 1 - Math.exp(-dt * 9); q.position.x += (f.to[0] - q.position.x) * k; q.position.z += (f.to[1] - q.position.z) * k; q.rotation.y += wrapA(f.to[2] - q.rotation.y) * k; }
       f.truck.update(dt, f.speed, pulse, t);
     }
-    const src = friends.get(dj)?.truck?.group.position ?? g.position;
+    const src = friends.get(dj)?.truck?.group.position ?? truck.group.position;
     music.setLevel(THREE.MathUtils.clamp(1.15 - g.position.distanceTo(src) / 90, 0.15, 1));
-    const d = truck.def, dist = (d.L * 0.85 + 6.5) * orbit.zoom * (editing ? innerHeight / (innerHeight - $('editor').offsetHeight) * 0.8 : 1) * (cam.aspect < 1 ? 1.5 : 1), yaw = g.rotation.y + Math.PI + orbit.yaw, h = Math.cos(orbit.pitch) * dist;
+    const d = foot ? { L: 0, deck: 0.9, H: 1 } : truck.def, dist = (d.L * 0.85 + 6.5) * orbit.zoom * (editing ? innerHeight / (innerHeight - $('editor').offsetHeight) * 0.8 : 1) * (cam.aspect < 1 ? 1.5 : 1), yaw = g.rotation.y + Math.PI + orbit.yaw, h = Math.cos(orbit.pitch) * dist;
     look.set(g.position.x, d.deck + d.H * (editing ? 0.25 : 0.7), g.position.z);
     want.set(look.x + Math.sin(yaw) * h, Math.max(0.6, look.y + 1 + Math.sin(orbit.pitch) * dist), look.z + Math.cos(yaw) * h);
     if (snap) { camAt.copy(want); snap = false; } else camAt.lerp(want, 1 - Math.exp(-dt * 8)); cam.position.copy(camAt); cam.lookAt(look);
     world.update(t, g.position, spots, music.playing, beat, z => cooldown[z.id] > performance.now());
+    world.tickFx(t, dt, g.position, fest); social.bob(t); for (const s of world.spots) s.boxes.forEach((b, i) => (b.m.visible = social.boxReady(s.zone, i))); drawActs();
     if (show) tickShow(dt);
-    const z = !show && !editing && Math.abs(speed) < 6 ? zoneHere() : null, btn = $('showbtn'); btn.hidden = !z;
+    const z = !show && !editing && !foot && Math.abs(speed) < 6 ? zoneHere() : null, btn = $('showbtn'); btn.hidden = !z;
     if (z) {
       const wait = Math.ceil(((cooldown[z.id] || 0) - performance.now()) / 1000), txt = wait > 0 ? `คนดูพักกินน้ำ ${wait} วิ` : X.stats(build()).power < z.need ? `ต้องการพลังเสียง ${z.need}` : '🎤 เปิดโชว์!';
       if (btn.textContent !== txt) btn.textContent = txt; btn.disabled = wait > 0;
@@ -551,4 +669,4 @@ renderer.setAnimationLoop(frame);
 loginScreen();
 // ฟอนต์โหลดเสร็จแล้ววาดป้ายใหม่ให้ใช้ฟอนต์เกม
 document.fonts?.load('700 40px Mitr', 'รถแห่').then(() => { if (!me) demo.setBuild(demo.build); }).catch(() => {});
-if (location.hostname === 'localhost') window.__game = { get me() { return me; }, get truck() { return truck; }, get show() { return show; }, music, net, friends, orbit, renderer, world, hitLane, hud, frame, cam, paint, hunt, layout };
+if (location.hostname === 'localhost') window.__game = { get me() { return me; }, get truck() { return truck; }, get show() { return show; }, music, net, friends, orbit, renderer, world, hitLane, hud, frame, cam, paint, hunt, layout, social, cabin, setFoot, enterCabin, leaveCabin, zoneHere, X, L, startShow, endShow, get foot() { return foot; }, get kid() { return kid; } };
